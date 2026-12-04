@@ -3,7 +3,7 @@
 // DATABASE CONNECTION
 //======================================================================
 
-$directory = "/SimpleFinance"; // Change to your project folder
+$directory = "/MyTutorScheduling"; 
 
 /* Define base url path */
 DEFINE("BASE_URL", $directory);

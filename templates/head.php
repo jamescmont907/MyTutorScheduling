@@ -2,7 +2,7 @@
 /**
  * Head Include File
  *
- * @author    Joshua Connor <connorj4@southernct.edu>
+ * @author   James Montgomery
  * @copyright 2026 
  * @date      2026-02-24
  * @version   1.0
@@ -21,10 +21,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="description" content="Website to show authentication">
-<meta name="author" content="CSC 540 Team Project">
+<meta name="author" content="CSC 330 Team Project">
 <link rel="icon" href="./favicon.ico">
 
-<title>Simple Finance</title>
+<title>MyTutorScheduling</title>
 <script src="<?php echo ASSET_URL; ?>/js/main.js"></script>
 
 <?php /* Google Fonts - Roboto flex */ ?>

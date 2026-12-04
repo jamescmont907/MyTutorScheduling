@@ -2,10 +2,10 @@
 /**
  * login Page
  *
- * @author    Joshua Connor <connorj4@southernct.edu>
+ * @author    James Montgomery
  * @copyright 2026 
- * @date      2026-02-24
- * @version   1.0
+ * @date      2026-11
+ * @version   2.0
  */
   /* Quick Paths */
   include_once (realpath(dirname(__FILE__).'/php/path.php'));
@@ -27,7 +27,7 @@
     <?php include_once TEMPLATE_PATH . "/header.php"; ?>
     <main id="main-content" tabindex="-1" role="main" class="container">
       <div class="row justify-content-sm-center">
-        <div class="col-sm-4">
+        <div class="mt-4 col-sm-4">
           <h1>Login</h1>
           <form action="<?php echo SRC_PATH; ?>/authenticate.php" method="post">
             <div class="input-group mb-3">
