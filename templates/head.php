@@ -22,7 +22,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="description" content="Website to show authentication">
 <meta name="author" content="CSC 330 Team Project">
-<link rel="icon" href="./favicon.ico">
+<link rel="icon" href="<?php echo ASSET_URL; ?>/img/MyTutorlogo.svg" type="image/svg+xml">
 
 <title>MyTutorScheduling</title>
 <script src="<?php echo ASSET_URL; ?>/js/main.js"></script>

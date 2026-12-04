@@ -3,9 +3,10 @@
  * Create the database and tables for the login system
  *
  * @author    Joshua Connor <connorj4@southernct.edu>
+ * updated by James Montgomerry
  * @copyright 2026 
- * @date      2026-02-24
- * @version   1.0
+ * 
+ * @version   2.0
  */
 
 error_reporting(-1);
@@ -254,7 +255,7 @@ $insert_credentials->close();
 echo nl2br("The database tables were successfully populated.\r\n");
 /* Return to homepage after 5 seconds */
 if (PHP_SAPI !== 'cli' && !headers_sent()) {
-  header( "refresh:10;url=/SimpleFinance" );
+  header( "refresh:10;url=/MyTutorScheduling" );
 }
 
 /* ALWAYS CLOSE THE DB CONNECTION */
