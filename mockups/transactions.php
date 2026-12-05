@@ -1,103 +1,133 @@
 <?php
 /**
- * Transactions Page
+ * Calendar Page
  *
- * @author    James Montgomery
+ * @author    Sophie Miranda
  * @copyright 2026
  * @version   1.0
  */
+// Load project paths
+include_once(realpath(dirname(__FILE__, 2) . '/php/path.php'));
 
-  /* Quick Paths */
-  include_once (realpath(dirname(__FILE__, 2).'/php/path.php'));
+// Start session
+session_start();
 
-  /* Start The Session */
-  session_start();
-
-  /* must be logged in to see transactions */
-  if (empty($_SESSION['user_id'])) {
-    header("location: " . BASE_URL . "/index.php");
+// Require login
+if (empty($_SESSION['user_id'])) {
+    header("Location: " . BASE_URL . "/index.php");
     exit();
-  }
-  include_once (ROOT_SRC_PATH . '/config.php');
-  $user_id = $_SESSION['user_id'];
+}
 
+// Load project configuration
+include_once(ROOT_SRC_PATH . '/config.php');
 
-  $month = $_GET['month'] ?? '';
-  if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
-    $month = '';  
-  }
-  $category_id = filter_var($_GET['category_id'] ?? '', FILTER_VALIDATE_INT) ?: 0;
+// Get logged-in user information
+$user_id = (int) $_SESSION['user_id'];
+$user_role = (int) ($_SESSION['user_role'] ?? 0);
 
-  /* search box (Drew) - matches description, category or account name */
-  $query = '';
-  if (isset($_GET['q']) && is_string($_GET['q'])) {
-    $query = mb_substr(trim($_GET['q']), 0, 120);
-  }
-  /* treat % _ ! as normal characters, not LIKE wildcards */
-  $pattern = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $query) . '%';
+// Role IDs from the README:
+// 1 = Administrator
+// 2 = Student (formerly User)
+// 3 = Tutor (formerly Guest)
 
-  $stmt = $db_connection->prepare(
-    "SELECT DISTINCT DATE_FORMAT(t.transaction_date, '%Y-%m') AS ym
-    FROM Transactions t
-    JOIN Accounts a ON a.account_id = t.account_id
-    WHERE a.user_id = ?
-    ORDER BY ym DESC");
-  $stmt->bind_param("i", $user_id);
-  $stmt->execute();
-  $months = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-  $stmt->close();
+$is_student = ($user_role === 2);
+$is_tutor = ($user_role === 3);
 
-  /* categories this user can see, for the category dropdown */
-  $stmt = $db_connection->prepare(
-    "SELECT category_id, category_name
-    FROM Categories
-    WHERE user_id IS NULL OR user_id = ?
-    ORDER BY category_name");
-  $stmt->bind_param("i", $user_id);
-  $stmt->execute();
-  $categories = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-  $stmt->close();
+// Only students and tutors can use this calendar
+if (!$is_student && !$is_tutor) {
+    header("Location: " . BASE_URL . "/dashboards/");
+    exit();
+}
 
-  /* this user's transactions, newest first*/
-  $stmt = $db_connection->prepare(
-    "SELECT t.transaction_id, t.transaction_date, t.description, t.amount,
-            c.category_name, a.account_name, tt.type_name, t.type_id
-    FROM Transactions t
-    JOIN Accounts a ON a.account_id = t.account_id
-    JOIN Categories c ON c.category_id = t.category_id
-    JOIN Transaction_Types tt ON tt.type_id = t.type_id
-    WHERE a.user_id = ?
-      AND (? = '' OR DATE_FORMAT(t.transaction_date, '%Y-%m') = ?)
-      AND (? = 0 OR t.category_id = ?)
-      AND (? = '' OR t.description LIKE ? ESCAPE '!' OR c.category_name LIKE ? ESCAPE '!' OR a.account_name LIKE ? ESCAPE '!')
-    ORDER BY t.transaction_date DESC, t.transaction_id DESC");
-  $stmt->bind_param("issiissss", $user_id, $month, $month, $category_id, $category_id,
-                    $query, $pattern, $pattern, $pattern);
-  $stmt->execute();
-  $transactions = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-  $stmt->close();
+// Calendar starts today and displays 21 days
+$today = new DateTime('today');
+$calendar_days = [];
 
-  /* totals for what's shown (1 = income, 2 = expense) */
-  $total_income = 0;
-  $total_expenses = 0;
-  foreach ($transactions as $t) {
-    if ($t['type_id'] == 1) {
-      $total_income += $t['amount'];
-    } else {
-      $total_expenses += $t['amount'];
-    }
-  }
-  $net = $total_income - $total_expenses;
+for ($i = 0; $i < 21; $i++) {
+    $day = clone $today;
+    $day->modify("+{$i} days");
+    $calendar_days[] = $day;
+}
 
-  /* message from the add / edit / delete scripts (shown once, then cleared) */
-  $tx_success = $_SESSION['tx_success'] ?? null;
-  $tx_error   = $_SESSION['tx_error'] ?? null;
-  unset($_SESSION['tx_success'], $_SESSION['tx_error'], $_SESSION['tx_old']);
+// Sample tutor availability and bookings.
+// These are temporary examples; no database changes are made.
+$sample_events = [
+    [
+        'day' => 1,
+        'time' => '10:00 AM',
+        'course' => 'CSC 212',
+        'type' => 'available',
+        'tutor' => 'Alex Morgan'
+    ],
+    [
+        'day' => 2,
+        'time' => '11:00 AM',
+        'course' => 'MAT 264',
+        'type' => 'booked',
+        'tutor' => 'Alex Morgan',
+        'student' => 'Jane Smith'
+    ],
+    [
+        'day' => 4,
+        'time' => '1:00 PM',
+        'course' => 'CSC 212',
+        'type' => 'available',
+        'tutor' => 'Alex Morgan'
+    ],
+    [
+        'day' => 7,
+        'time' => '2:00 PM',
+        'course' => 'MAT 264',
+        'type' => 'booked',
+        'tutor' => 'Alex Morgan',
+        'student' => 'Jane Smith'
+    ],
+    [
+        'day' => 9,
+        'time' => '10:00 AM',
+        'course' => 'CSC 212',
+        'type' => 'available',
+        'tutor' => 'Alex Morgan'
+    ],
+    [
+        'day' => 12,
+        'time' => '12:00 PM',
+        'course' => 'MAT 264',
+        'type' => 'available',
+        'tutor' => 'Alex Morgan'
+    ],
+    [
+        'day' => 15,
+        'time' => '3:00 PM',
+        'course' => 'CSC 212',
+        'type' => 'booked',
+        'tutor' => 'Alex Morgan',
+        'student' => 'Jane Smith'
+    ],
+    [
+        'day' => 18,
+        'time' => '11:00 AM',
+        'course' => 'MAT 264',
+        'type' => 'available',
+        'tutor' => 'Alex Morgan'
+    ]
+];
+// Temporary calendar time slots
+$time_slots = [
+    '9:00 AM',
+    '10:00 AM',
+    '11:00 AM',
+    '12:00 PM',
+    '1:00 PM',
+    '2:00 PM',
+    '3:00 PM',
+    '4:00 PM'
+];
 
-  /* safely print values into the HTML */
-  function e($value) {
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
-  }
+// Escape output safely
+function e($value) {
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
 ?>
 <!doctype html>
 <html lang="en">
@@ -112,132 +142,212 @@
       <?php include_once TEMPLATE_PATH . "/sidebar.php"; ?>
 
       <!-- main-->
-      <main id="main-content" tabindex="-1" role="main" class="flex-grow-1 p-4">
-        <h1>Session History</h1>
-        <p>View your recent sessions</p>
-        <div class="btn-group mb-4" role="group" aria-label="Transaction actions">
-          <a href="<?= BASE_URL ?>/mockups/transaction_form.php" class="btn btn-primary">Add Transaction</a>
-          <button type="submit" form="tx-pick" formaction="<?= BASE_URL ?>/mockups/transaction_form.php"
-                  class="btn btn-secondary">Edit Transaction</button>
-          <button type="submit" form="tx-pick" formaction="<?= BASE_URL ?>/mockups/transaction_delete.php"
-                  class="btn btn-danger">Delete Transaction</button>
-        </div>
-        <form id="tx-pick" method="GET"></form>
+<main id="main-content" tabindex="-1" role="main" class="flex-grow-1 p-4">
 
-        <?php if ($tx_success): ?>
-          <div class="alert alert-success" role="alert"><?= e($tx_success) ?></div>
-        <?php endif; ?>
-        <?php if ($tx_error): ?>
-          <div class="alert alert-danger" role="alert"><?= e($tx_error) ?></div>
-        <?php endif; ?>
+    <style>
+.calendar-week {
+    margin-bottom: 16px;
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 10px;
+    padding: 12px;
+}
+.calendar-table {
+    table-layout: fixed;
+    min-width: 1100px;
+    width: 100%;
+    border-collapse: collapse;
+}
+.calendar-table th,
+.calendar-table td {
+    border: 1px solid var(--bs-border-color);
+}
+.calendar-table th {
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-body-color);
+}
+.calendar-table .time-column {
+    background: var(--bs-secondary-bg);
+    color: var(--bs-body-color);
+}
+.calendar-slot {
+    display: block;
+    width: 100%;
+    height: 22px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+.available-slot {
+    background: #dce9df;
+    border: 1px solid #a8c5ae;
+}
+.booked-slot {
+    background: #355c48;
+}
+.empty-slot {
+    background: transparent;
+}
+.calendar-slot:hover {
+    outline: 2px solid var(--bs-secondary-color);
+    outline-offset: 1px;
+}
+.calendar-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-bottom: 16px;
+}
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+}
+.legend-color {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+}
+@media (max-width: 768px) {
+    .calendar-week {
+        padding: 6px;
+    }
+}
+.compact-calendar td {
+    height: 65px;
+    vertical-align: top;
+    text-align: left;
+    padding: 8px;
+}
+.calendar-indicator {
+    height: 9px;
+    width: 100%;
+    border-radius: 4px;
+    margin-top: 6px;
+}
+    </style>
 
-        <form method="GET" class="row g-2 align-items-end mb-4" role="search" aria-label="Search and filter transactions">
-          <div class="col-sm-12 col-md-4">
-            <label for="transaction-search" class="form-label">Search</label>
-            <input id="transaction-search" class="form-control" type="search" name="q" maxlength="120"
-                   value="<?= e($query) ?>" placeholder="Try rent, groceries, or checking">
-          </div>
-          <div class="col-sm-4 col-md-3">
-            <label for="month" class="form-label">Month</label>
-            <select class="form-select" id="month" name="month">
-              <option value="">All months</option>
-              <?php foreach ($months as $m): ?>
-                <option value="<?= e($m['ym']) ?>" <?= ($month === $m['ym']) ? 'selected' : '' ?>>
-                  <?= e(date('F Y', strtotime($m['ym'] . '-01'))) ?>
-                </option>
-              <?php endforeach; ?>
-            </select>
-          </div>
-          <div class="col-sm-4 col-md-3">
-            <label for="category_id" class="form-label">Category</label>
-            <select class="form-select" id="category_id" name="category_id">
-              <option value="">All categories</option>
-              <?php foreach ($categories as $c): ?>
-                <option value="<?= e($c['category_id']) ?>" <?= ($category_id == $c['category_id']) ? 'selected' : '' ?>>
-                  <?= e($c['category_name']) ?>
-                </option>
-              <?php endforeach; ?>
-            </select>
-          </div>
-          <div class="col-auto">
-            <button type="submit" class="btn btn-primary"><i class="bi bi-search me-1"></i>Search</button>
-            <a href="<?= BASE_URL ?>/mockups/transactions.php" class="btn btn-outline-secondary">Reset</a>
-          </div>
-        </form>
-
-          <div class="row g-4 mb-4">
-          <div class="col-md-4">
-            <div class="card">
-              <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-arrow-down-circle me-2"></i>Income</h5>
-                <p class="card-text fs-4 fw-bold text-success">$<?= number_format($total_income, 2) ?></p>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="card">
-              <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-arrow-up-circle me-2"></i>Expenses</h5>
-                <p class="card-text fs-4 fw-bold text-danger">$<?= number_format($total_expenses, 2) ?></p>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="card">
-              <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-piggy-bank me-2"></i>Net</h5>
-                <p class="card-text fs-4 fw-bold text-primary">
-                  <?= $net < 0 ? '-' : '' ?>$<?= number_format(abs($net), 2) ?>
+    <div class="container-fluid">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="mb-1">
+                    <?= $is_tutor ? 'My Tutoring Calendar' : 'Tutoring Calendar' ?>
+                </h2>
+                <p class="text-muted mb-0">
+                    <?php if ($is_tutor): ?>
+                        Manage your availability and tutoring sessions. 
+                    <?php else: ?>
+                        View available tutoring times and your scheduled sessions.
+                    <?php endif; ?>
                 </p>
-              </div>
             </div>
-          </div>
         </div>
 
-        <p id="search-results" role="status" aria-live="polite">
-          <?= count($transactions) ?> transaction<?= count($transactions) == 1 ? '' : 's' ?> found<?php if ($query !== ''): ?> for "<?= e($query) ?>"<?php endif; ?>.
-        </p>
-        <div class="table-responsive">
-          <table class="table table-striped table-hover">
-            <thead class="table-dark">
-              <tr>
-                <th style="width: 2.5rem;"><span class="visually-hidden">Select</span></th>
-                <th>Date</th>
-                <th>Description</th>
-                <th>Category</th>
-                <th>Account</th>
-                <th class="text-end">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              <?php if (empty($transactions)): ?>
-                <tr>
-                  <td colspan="6" class="text-center text-muted py-4">No transactions found. Try another search or click Reset.</td>
-                </tr>
-              <?php endif; ?>
-              <?php foreach ($transactions as $t): ?>
-                <tr>
-                  <td><input class="form-check-input" type="radio" form="tx-pick" name="id"
-                           id="tx_<?= e($t['transaction_id']) ?>" value="<?= e($t['transaction_id']) ?>" required
-                           aria-label="Select <?= e($t['description']) ?>">
-                  </td>
-                  <td><label for="tx_<?= e($t['transaction_id']) ?>"><?= e(date('M j, Y', strtotime($t['transaction_date']))) ?></label></td>
-                  <td><?= e($t['description']) ?></td>
-                  <td><?= e($t['category_name']) ?></td>
-                  <td><?= e($t['account_name']) ?></td>
-                  <?php if ($t['type_id'] == 1): ?>
-                    <td class="text-end fw-bold text-success">+$<?= number_format($t['amount'], 2) ?></td>
-                  <?php else: ?>
-                    <td class="text-end fw-bold text-danger">-$<?= number_format($t['amount'], 2) ?></td>
-                  <?php endif; ?>
-                </tr>
-              <?php endforeach; ?>
-            </tbody>
-          </table>
+        <!-- Calendar legend -->
+        <div class="calendar-legend">
+            <div class="legend-item">
+                <span class="legend-color available-slot"></span>
+                Available
+            </div>
+
+            <div class="legend-item">
+                <span class="legend-color booked-slot"></span>
+                Booked
+            </div>
         </div>
-      </main>
+        
+
+<!-- Current week: detailed calendar -->
+<section class="calendar-week">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="mb-0">Upcoming Availability</h4>
+        <span class="text-muted small">
+            <?= e($calendar_days[0]->format('M j')) ?>
+            –
+            <?= e($calendar_days[6]->format('M j, Y')) ?>
+        </span>
     </div>
 
-    <?php include_once TEMPLATE_PATH . "/footer.php"; ?>
-  </body>
+    <div class="table-responsive">
+        <table class="table calendar-table mb-0">
+            <thead>
+                <tr>
+                    <th class="time-column">Time</th>
+                    <?php for ($day = 0; $day < 7; $day++): ?>
+                        <th>
+                            <?= e($calendar_days[$day]->format('D')) ?>
+                            <br>
+                            <?= e($calendar_days[$day]->format('M j')) ?>
+                        </th>
+                    <?php endfor; ?>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($time_slots as $time): ?>
+                    <tr>
+                        <td class="time-column"><?= e($time) ?></td>
+
+                        <?php for ($day = 0; $day < 7; $day++): ?>
+                            <td>
+                                <?php
+                                $slot_event = null;
+                                foreach ($sample_events as $event) {
+                                    if ($event['day'] === $day &&
+                                        $event['time'] === $time) {
+                                        $slot_event = $event;
+                                        break;
+                                    }
+                                }
+                                ?>
+
+                                <?php if ($slot_event): ?>
+                                    <div class="calendar-slot <?= $slot_event['type'] === 'available' ? 'available-slot' : 'booked-slot' ?>">
+                                        <small><?= e($slot_event['course']) ?></small>
+                                    </div>
+                                <?php else: ?>
+                                    <span class="empty-slot">—</span>
+                                <?php endif; ?>
+                            </td>
+                        <?php endfor; ?>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Following two weeks: compact calendar -->
+<section class="calendar-week">
+    <div class="table-responsive">
+        <table class="table calendar-table compact-calendar mb-0">
+            <tbody>
+                <?php for ($week = 1; $week < 3; $week++): ?>
+                    <tr>
+                        <?php for ($day = $week * 7; $day < ($week * 7) + 7; $day++): ?>
+                            <td>
+                                <strong>
+                                    <?= e($calendar_days[$day]->format('D j')) ?>
+                                </strong>
+
+                                <?php foreach ($sample_events as $event): ?>
+                                    <?php if ($event['day'] === $day): ?>
+                                        <div class="calendar-indicator <?= $event['type'] === 'available' ? 'available-slot' : 'booked-slot' ?>"
+                                             title="<?= e($event['course'] . ' - ' . $event['time']) ?>">
+                                        </div>
+                                    <?php endif; ?>
+                                <?php endforeach; ?>
+                            </td>
+                        <?php endfor; ?>
+                    </tr>
+                <?php endfor; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
+</div>
+</main>
+</div>
+<?php include_once TEMPLATE_PATH . "/footer.php"; ?>
+</body>
 </html>
