@@ -86,7 +86,7 @@
   <body class="h-100">
     <?php include_once TEMPLATE_PATH . "/header.php"; ?>
 
-    <?php $active_page = 'receipt'; ?>
+    <?php $active_page = 'courses'; ?>
     <div class="d-flex vh-100 m-0" style="margin-top: 56px;">
       <?php include_once TEMPLATE_PATH . "/sidebar.php"; ?>
 

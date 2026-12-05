@@ -96,7 +96,7 @@ $statement->close();
   <body class="h-100">
     <?php include_once TEMPLATE_PATH . "/header.php"; ?>
 
-    <?php $active_page = 'create_account'; ?>
+    <?php $active_page = 'applications'; ?>
     <div class="d-flex min-vh-100 m-0">
       <?php include_once TEMPLATE_PATH . "/sidebar.php"; ?>
 

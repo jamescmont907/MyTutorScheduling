@@ -21,7 +21,7 @@ if (isset($_SESSION['user_name'], $_SESSION['user_role'])) {
         case 1: // update labels/ urls once new pages are made
             $sidebar_items = [
                 ['page' => 'dashboard', 'label' => 'Admin Dashboard', 'icon' => 'bi-speedometer2', 'url' => '/dashboards/admin/'],
-                ['page' => 'create_account', 'label' => 'Tutor Applications', 'icon' => 'bi-person-square', 'url' => '/mockups/application_review.php'],
+                ['page' => 'applications', 'label' => 'Tutor Applications', 'icon' => 'bi-person-square', 'url' => '/mockups/application_review.php'],
                 ['page' => 'courses', 'label' => 'Course Management', 'icon' => 'bi-calendar3', 'url' => '/mockups/course_management.php'], // change to course management once made
             ];
             break;
