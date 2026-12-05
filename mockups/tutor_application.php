@@ -114,12 +114,6 @@
                    accept=".pdf,application/pdf" required>
           </div>
 
-            <div>
-                <button type="button" class="btn btn-secondary" id="add-course-btn">Add Course</button>
-            </div>
-
-
-
         </div>
       </div>
     </div>
