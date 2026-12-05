@@ -113,8 +113,8 @@
 
       <!-- main-->
       <main id="main-content" tabindex="-1" role="main" class="flex-grow-1 p-4">
-        <h1>Transactions</h1>
-        <p>View your recent transactions</p>
+        <h1>Session History</h1>
+        <p>View your recent sessions</p>
         <div class="btn-group mb-4" role="group" aria-label="Transaction actions">
           <a href="<?= BASE_URL ?>/mockups/transaction_form.php" class="btn btn-primary">Add Transaction</a>
           <button type="submit" form="tx-pick" formaction="<?= BASE_URL ?>/mockups/transaction_form.php"

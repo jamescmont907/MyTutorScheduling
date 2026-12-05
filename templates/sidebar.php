@@ -28,12 +28,12 @@ if (!isset($active_page)) {
     </li>
     <li class="nav-item">
       <a href="<?php echo BASE_URL; ?>/mockups/transactions.php" class="nav-link text-white <?php echo ($active_page === 'transactions') ? 'active' : ''; ?>" <?php if ($active_page === 'transactions') echo 'style="background-color: #1a7a33;"'; ?>>
-        <i class="bi bi-calendar3 me-2"></i>View Calender
+        <i class="bi bi-calendar3 me-2"></i>Session History
       </a>
     </li>
     <li class="nav-item">
       <a href="<?php echo BASE_URL; ?>/mockups/receipt.php" class="nav-link text-white <?php echo ($active_page === 'receipt') ? 'active' : ''; ?>" <?php if ($active_page === 'receipt') echo 'style="background-color: #1a7a33;"'; ?>>
-        <i class="bi bi-clock me-2"></i>My Schedule
+        <i class="bi bi-clock me-2"></i>Become a Tutor
       </a>
     </li>
     <li class="nav-item">

@@ -146,133 +146,100 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.10.1/main.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@5.10.1/main.min.css">
+    <script>
+      document.addEventListener('DOMContentLoaded', function() {
+        const calendarEl = document.getElementById('calendar');
+        const calendar = new FullCalendar.Calendar(calendarEl, {
+          initialView: 'dayGridMonth',
+          height: window.matchMedia('(min-width: 992px)').matches ? '100%' : 'auto',
+          expandRows: true,
+          events: []
+        });
+        window.addEventListener('resize', function() {
+          calendar.setOption(
+            'height',
+            window.matchMedia('(min-width: 992px)').matches ? '100%' : 'auto'
+          );
+        });
+        calendar.render();
+      });
+    </script>
+
+
+
+
+
 
     <?php include_once TEMPLATE_PATH . "/head.php"; ?>
+    <style>
+      @media (min-width: 992px) {
+        .dashboard-layout {
+          height: calc(100vh - 124px);
+          height: calc(100dvh - 124px);
+          min-height: 0;
+          overflow: hidden;
+        }
+        .dashboard-layout .sidebar {
+          height: 100%;
+          min-height: 0;
+        }
+        .dashboard-main {
+          display: flex;
+          flex-direction: column;
+          min-height: 0;
+          overflow: hidden;
+        }
+        .dashboard-panels {
+          flex: 1 1 0;
+          min-height: 0;
+        }
+        .dashboard-panels > [class*="col-"] {
+          height: 100%;
+          min-height: 0;
+        }
+        .dashboard-calendar-card {
+          height: 100%;
+          overflow: hidden;
+        }
+        .dashboard-calendar-card .card-body {
+          display: flex;
+          flex-direction: column;
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow: hidden;
+        }
+        .dashboard-calendar-card #calendar {
+          flex: 1 1 0;
+          min-height: 0;
+          width: 100%;
+        }
+      }
+    </style>
   </head>
-  <body class="h-100">
+  <body class="dashboard-page">
     <?php include_once TEMPLATE_PATH . "/header.php"; ?>
 
     <?php $active_page = 'dashboard'; ?>
-    <div class="d-flex min-vh-100 m-0">
+    <div class="dashboard-layout d-flex m-0">
       <?php include_once TEMPLATE_PATH . "/sidebar.php"; ?>
-      <main id="main-content" tabindex="-1" role="main" class="flex-grow-1 p-4">
-        <h1>Simple Finance Dashboard</h1>
-        <p>Welcome to Simple Finance<?= !empty($_SESSION['user_first']) ? ', ' . e($_SESSION['user_first']) : '' ?></p>
+      <main id="main-content" tabindex="-1" role="main" class="dashboard-main flex-grow-1 p-4">
+        <h1>MyTutor Dashboard</h1>
+        <p>Welcome to MyTutor Scheduling<?= !empty($_SESSION['user_first']) ? ', ' . e($_SESSION['user_first']) : '' ?></p>
 
-        <div class="dropdown">
-          <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-            <i class="bi bi-calendar3 me-1"></i><?= e($period_label) ?>
-          </button>
-          <ul class="dropdown-menu">
-            <li>
-              <a class="dropdown-item <?= $all_time ? 'active' : '' ?>" href="?month=all">All Time</a>
-            </li>
-            <li><hr class="dropdown-divider"></li>
-            <?php foreach ($months as $m): ?>
-              <li>
-                <a class="dropdown-item <?= ($month === $m) ? 'active' : '' ?>" href="?month=<?= e($m) ?>">
-                  <?= e(date('F Y', strtotime($m . '-01'))) ?><?= ($m === $this_month) ? ' (this month)' : '' ?>
-                </a>
-              </li>
-            <?php endforeach; ?>
-          </ul>
-        </div>
+        <!-- Main dashboard elements -->
 
-  
-                <!-- Budget Overview -->
-        <div class="row g-4 mt-2">
-          <div class="col-md-6 col-xl-3">
-            <div class="card h-100">
-              <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-arrow-down-circle me-2"></i>Income</h5>
-                <p class="card-text fs-4 fw-bold text-success"><?= money($income) ?></p>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6 col-xl-3">
-            <div class="card h-100">
-              <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-cart me-2"></i>Spent</h5>
-                <p class="card-text fs-4 fw-bold text-danger"><?= money($expenses) ?></p>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6 col-xl-3">
-            <div class="card h-100">
-              <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-wallet2 me-2"></i>Balance</h5>
-                <p class="card-text fs-4 fw-bold <?= $balance < 0 ? 'text-danger' : 'text-primary' ?>"><?= money($balance) ?></p>
-                <p class="card-text small text-muted">income minus spent</p>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6 col-xl-3">
-            <div class="card h-100">
-              <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-cash-stack me-2"></i>Left to Spend</h5>
-                <?php if ($has_budgets): ?>
-                  <p class="card-text fs-4 fw-bold <?= $left_to_spend < 0 ? 'text-danger' : 'text-primary' ?>"><?= money($left_to_spend) ?></p>
-                  <p class="card-text small text-muted">of <?= money($budget_total) ?> budgeted</p>
-                <?php else: ?>
-                  <p class="card-text fs-4 fw-bold text-muted">&mdash;</p>
-                  <p class="card-text small text-muted"><?= $all_time ? 'pick a month to see budgets' : 'no budgets set this month' ?></p>
-                <?php endif; ?>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="row g-4 mt-1">
+        <div class="row g-4 mt-1 dashboard-panels">
    
-          <div class="col-lg-7">
-            <div class="card h-100">
-              <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-bar-chart me-2"></i>Spending by Category</h5>
-                <p class="card-text text-muted"><?= e($period_label) ?></p>
-
-                <?php if (empty($spending)): ?>
-                  <p class="text-muted mb-0">No spending recorded for this period.</p>
-                <?php endif; ?>
-
-                <?php foreach ($spending as $s): ?>
-                  <?php
-                    $over = ($s['limit'] !== null && $s['spent'] > $s['limit']);
-                    $pct = $bar_max > 0 ? round($s['spent'] / $bar_max * 100) : 0;
-                  ?>
-                  <div class="mb-3">
-                    <div class="d-flex justify-content-between">
-                      <span><?= e($s['name']) ?></span>
-                      <span class="fw-bold <?= $over ? 'text-danger' : '' ?>">
-                        <?= money($s['spent']) ?>
-                        <?php if ($s['limit'] !== null): ?>
-                          <span class="fw-normal text-muted">/ <?= money($s['limit']) ?></span>
-                        <?php endif; ?>
-                      </span>
-                    </div>
-                    <div class="progress" style="height: 8px;" role="progressbar"
-                         aria-label="<?= e($s['name']) ?> spending" aria-valuenow="<?= $pct ?>" aria-valuemin="0" aria-valuemax="100">
-                      <div class="progress-bar <?= $over ? 'bg-danger' : '' ?>" style="width: <?= $pct ?>%"></div>
-                    </div>
-                    <?php if ($over): ?>
-                      <small class="text-danger">Over budget by <?= money($s['spent'] - $s['limit']) ?></small>
-                    <?php elseif ($s['limit'] !== null): ?>
-                      <small class="text-muted"><?= money($s['limit'] - $s['spent']) ?> left of budget</small>
-                    <?php endif; ?>
-                  </div>
-                <?php endforeach; ?>
-              </div>
-            </div>
-          </div>
-
-          <!-- Recent transactions -->
+          <!-- Upcoming Sessions -->
           <div class="col-lg-5">
             <div class="card h-100">
               <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-clock-history me-2"></i>Recent Transactions</h5>
-                <p class="card-text text-muted"><?= e($period_label) ?></p>
+                <h5 class="card-title"><i class="bi bi-clock-history me-2"></i>Upcoming Sessions</h5>
 
                 <?php if (empty($recent)): ?>
-                  <p class="text-muted">No transactions for this period.</p>
+                  <p class="text-muted">No sessions scheduled for this period.</p>
                 <?php else: ?>
                   <ul class="list-group list-group-flush mb-3">
                     <?php foreach ($recent as $t): ?>
@@ -292,11 +259,24 @@
                 <?php endif; ?>
 
                 <a href="<?= BASE_URL ?>/mockups/transactions.php<?= $all_time ? '' : '?month=' . e($month) ?>" class="btn btn-outline-primary btn-sm">
-                  View all transactions
+                  View all sessions
                 </a>
               </div>
             </div>
           </div>
+
+
+          <!-- Calendar -->
+          <div class="col-lg-7">
+            <div class="card h-100 dashboard-calendar-card">
+              <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-bar-chart me-2"></i>Schedule a New Session</h5>
+                <p class="card-text text-muted"><?= e($period_label) ?></p>
+                <div id="calendar"></div>
+              </div>
+            </div>
+          </div>
+
         </div>
       </main>
     </div>

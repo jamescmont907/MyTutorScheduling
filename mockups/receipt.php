@@ -92,10 +92,10 @@
 
       <!-- main -->
       <main id="main-content" tabindex="-1" role="main" class="flex-grow-1 p-4">
-        <h1>Receipt</h1>
-        <p>Add your receipt to add to transactions</p>
+        <h1>Tutor Application</h1>
+        <p>Apply to become a tutor</p>
         <div class="btn-group mb-4" role="group" aria-label="Transaction actions">
-          <button type="button" class="btn btn-primary">Add Receipt</button>
+          <button type="button" class="btn btn-primary">Apply as Tutor</button>
         </div>
 
         <?php if ($receipt_success): ?>

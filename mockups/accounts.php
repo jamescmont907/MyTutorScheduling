@@ -85,7 +85,7 @@
 
       <!-- mainnnn -->
       <main id="main-content" tabindex="-1" role="main" class="flex-grow-1 p-4">
-        <h1>Accounts</h1>
+        <h1>Find Tutors</h1>
         <p>Manage your  accounts</p>
 
         <div class="btn-group mb-4" role="group" aria-label="Account actions">
