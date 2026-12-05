@@ -1,233 +1,198 @@
+
 <?php
 /**
- * Accounts Page
+ * Find Tutors Page
  *
- * @author    James Montgomery
+ * @author Sophie Miranda
  * @copyright 2026
- * @version   1.0
+ * @version 1.0
  */
 
-  /* Quick Paths */
-  include_once (realpath(dirname(__FILE__, 2).'/php/path.php'));
-
-  /* Start The Session */
-  session_start();
-
-  if (empty($_SESSION['user_id'])){
+/* Quick Paths */
+include_once(realpath(dirname(__FILE__, 2) . '/php/path.php'));
+/* Start The Session */
+session_start();
+/* Must be logged in to view tutors */
+if (empty($_SESSION['user_id'])) {
     header("location: " . BASE_URL . "/index.php");
     exit();
-  }
-  include_once (ROOT_SRC_PATH . '/config.php');
-  $user_id = $_SESSION['user_id'];
-
-  /* accounts of users */
-  $accounts = [];
-  $stmt = $db_connection->prepare(
-    "SELECT account_id, account_name, account_type
-    FROM Accounts
-    WHERE user_id = ?
-    ORDER BY FIELD(account_type, 'checking', 'savings', 'credit', 'cash'), account_name");
-  $stmt->bind_param("i", $user_id);
-  $stmt->execute();
-  $result = $stmt->get_result();
-  while ($row = $result->fetch_assoc()) {
-    $accounts[$row['account_type']][] = $row;
-  }
-  $stmt->close();
-
-  $categories = [];
-  $stmt = $db_connection->prepare(
-    "SELECT category_id, category_name
-    FROM Categories
-    WHERE user_id IS NULL OR user_id = ?
-    ORDER BY category_name");
-  $stmt->bind_param("i", $user_id);
-  $stmt->execute();
-  $categories = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-  $stmt->close();
-
-
-  $receipt_success= $_SESSION['receipt_success'] ?? null;
-  $receipt_error= $_SESSION['receipt_error'] ?? null;
-  $old= $_SESSION['receipt_old'] ?? [];
-  unset($_SESSION['receipt_success'], $_SESSION['receipt_error'], $_SESSION['receipt_old']);
-
-  $account_labels = [
-    'checking' => 'Checking',
-    'savings'=> 'Savings',
-    'credit' => 'Credit Card',
-    'cash'=> 'Cash',
-  ];
-  
-    /* merchants this user has used before - suggestions for the Merchant box */
-  $merchants = [];
-  $stmt = $db_connection->prepare(
-    "SELECT DISTINCT t.description
-    FROM Transactions t
-    JOIN Accounts a ON a.account_id = t.account_id
-    WHERE a.user_id = ? AND t.type_id = 2
-    ORDER BY t.description");
-  $stmt->bind_param("i", $user_id);
-  $stmt->execute();
-  $merchants = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-  $stmt->close();
-
-  /* safely print values into the HTML */
-  function e($value) {
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
-  }
+}
+include_once(ROOT_SRC_PATH . '/config.php');
+$user_id = $_SESSION['user_id'];
+/*
+ *Temporary tutor data for frontend development.
+ *fields follow the planned database structure.
+ */
+$tutors = [
+    ['user_id' => 10,'first_name' => 'Alex','last_name' => 'Morgan','courses' => [
+      ['course_code' => 'CSC 212','course_name' => 'Data Structures'],
+      ['course_code' => 'CSC 235','course_name' => 'Web Development']
+      ]
+    ],
+    ['user_id' => 11, 'first_name' => 'Taylor','last_name' => 'Smith','courses' => [
+      ['course_code' => 'MAT 251','course_name' => 'Calculus']
+      ]
+    ],
+    ['user_id' => 12,'first_name' => 'Jordan','last_name' => 'Lee','courses' => [
+      ['course_code' => 'CSC 321','course_name' => 'Computer Architecture'],
+      ['course_code' => 'CSC 425','course_name' => 'Networking']
+      ]
+    ]
+];
+/* Safely print values into HTML */
+function e($value) {return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+/* Search settings */
+$search_type = $_GET['search_type'] ?? 'class';
+$search = trim($_GET['search'] ?? '');
+if (!in_array($search_type, ['class', 'tutor'], true)) {
+    $search_type = 'class';
+}
+/* Filter tutors based on search */
+$filtered_tutors = [];
+foreach ($tutors as $tutor) {
+    $matches = false;
+    if ($search === '') {$matches = true;}
+     elseif ($search_type === 'tutor') {
+        $full_name = $tutor['first_name'] . ' ' . $tutor['last_name'];
+        if (stripos($full_name, $search) !== false) 
+          {$matches = true;}
+    } else {
+        foreach ($tutor['courses'] as $course) {
+            if (
+                stripos($course['course_code'], $search) !== false ||
+                stripos($course['course_name'], $search) !== false)
+                {$matches = true;
+                break;}
+        }
+    }
+    if ($matches) 
+      {$filtered_tutors[] = $tutor;}
+}
 ?>
-
 <!doctype html>
 <html lang="en">
-  <head>
+<head>
     <?php include_once TEMPLATE_PATH . "/head.php"; ?>
-  </head>
-  <body class="h-100">
+</head>
+<body class="h-100">
     <?php include_once TEMPLATE_PATH . "/header.php"; ?>
-
     <?php $active_page = 'search'; ?>
-    <div class="d-flex vh-100 m-0" style="margin-top: 56px;">
-      <?php include_once TEMPLATE_PATH . "/sidebar.php"; ?>
-
-      <!-- main -->
-      <main id="main-content" tabindex="-1" role="main" class="flex-grow-1 p-4">
-        <h1>Find a Tutor</h1>
-        <p>Search for qualified tutors</p>
-        <div class="btn-group mb-4" role="group" aria-label="Transaction actions">
-          <button type="button" class="btn btn-primary">Search</button>
-        </div>
-
-        <?php if ($receipt_success): ?>
-          <div class="alert alert-success" role="alert"><?= e($receipt_success) ?></div>
-        <?php endif; ?>
-        <?php if ($receipt_error): ?>
-          <div class="alert alert-danger" role="alert"><?= e($receipt_error) ?></div>
-        <?php endif; ?>
-
-        <?php if (empty($accounts)): ?>
-          <div class="alert alert-warning" role="alert">
-            You don't have any accounts yet. Add one on the
-            <a href="<?= BASE_URL ?>/mockups/accounts.php">Accounts</a> page first.
-          </div>
-        <?php endif; ?>
-
-        <form action="<?= SRC_PATH ?>/add_receipt_submit.php" method="POST">
-          <div class="row g-4">
-
-            <div class="col-lg-6">
-              <div class="card h-100">
-                <div class="card-body p-3">
-                  <h5 class="card-title fw-normal"><i class="bi bi-shop me-2"></i>Details</h5>
-                  <p class="card-text mb-3">Where and when you made the purchase</p>
-
-                  <div class="mb-3">
-                    <label for="merchant" class="form-label">Merchant <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control" id="merchant" name="merchant"
-                           list="merchant-list" placeholder="e.g. Walmart" maxlength="255"
-                           value="<?= e($old['merchant'] ?? '') ?>" required>
-                    <datalist id="merchant-list">
-                      <?php foreach ($merchants as $m): ?>
-                        <option value="<?= e($m['description']) ?>">
-                      <?php endforeach; ?>
-                    </datalist>
-                  </div>
-
-                  <div class="mb-3">
-                    <label for="receipt_date" class="form-label">Date <span class="text-danger">*</span></label>
-                    <input type="date" class="form-control" id="receipt_date" name="receipt_date"
-                           value="<?= e($old['receipt_date'] ?? date('Y-m-d')) ?>" required>
-                  </div>
-
-                  <div class="row g-3">
-                    <div class="col-sm-6">
-                      <label for="category_id" class="form-label">Category <span class="text-danger">*</span></label>
-                      <select class="form-select" id="category_id" name="category_id" required>
-                        <option value="">Select</option>
-                        <?php foreach ($categories as $c): ?>
-                          <option value="<?= e($c['category_id']) ?>"
-                            <?= (($old['category_id'] ?? '') == $c['category_id']) ? 'selected' : '' ?>>
-                            <?= e($c['category_name']) ?>
-                          </option>
-                        <?php endforeach; ?>
-                      </select>
+    <div class="d-flex min-vh-100 m-0" style="margin-top: 56px;">
+        <?php include_once TEMPLATE_PATH . "/sidebar.php"; ?>
+        <main id="main-content" tabindex="-1" role="main"
+              class="flex-grow-1 p-4">
+            <h1>Find Tutors</h1>
+            <p>Find tutors by course or by name.</p>
+            <!-- Tutor Search -->
+            <form method="GET" action="">
+                <div class="row g-2 mb-4">
+                    <div class="col-12 col-md-3">
+                        <select name="search_type" class="form-select">
+                            <option value="class"
+                                <?= $search_type === 'class' ? 'selected' : '' ?>>
+                                Search by Class
+                            </option>
+                            <option value="tutor"
+                                <?= $search_type === 'tutor' ? 'selected' : '' ?>>
+                                Search by Tutor
+                            </option>
+                        </select>
                     </div>
-                    <div class="col-sm-6">
-                      <label for="account_id" class="form-label">Paid From <span class="text-danger">*</span></label>
-                      <select class="form-select" id="account_id" name="account_id" required>
-                        <option value="">Select</option>
-                        <?php foreach ($accounts as $type => $list): ?>
-                          <optgroup label="<?= e($account_labels[$type] ?? $type) ?>">
-                            <?php foreach ($list as $a): ?>
-                              <option value="<?= e($a['account_id']) ?>"
-                                <?= (($old['account_id'] ?? '') == $a['account_id']) ? 'selected' : '' ?>>
-                                <?= e($a['account_name']) ?>
-                              </option>
-                            <?php endforeach; ?>
-                          </optgroup>
-                        <?php endforeach; ?>
-                      </select>
+                    <div class="col-12 col-md-6">
+                        <input
+                            type="text"
+                            name="search"
+                            class="form-control"
+                            placeholder="<?= $search_type === 'tutor'
+                                ? 'Enter tutor name...'
+                                : 'Enter course code or name...' ?>"
+                            value="<?= e($search) ?>">
                     </div>
-                  </div>
+                    <div class="col-6 col-md-2">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-search"></i> Search
+                        </button>
+                    </div>
+                    <div class="col-6 col-md-1">
+                        <a href="<?= e($_SERVER['PHP_SELF']) ?>"
+                           class="btn btn-outline-secondary w-100">
+                            Clear
+                        </a>
+                    </div>
                 </div>
-              </div>
+            </form>
+            <!-- Search Results -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="mb-0">Available Tutors</h4>
+                <span class="text-body-secondary">
+                    <?= count($filtered_tutors) ?>
+                    <?= count($filtered_tutors) === 1 ? 'tutor' : 'tutors' ?> found
+                </span>
             </div>
-
-            <div class="col-lg-6">
-              <div class="card h-100">
-                <div class="card-body p-3">
-                  <h5 class="card-title fw-normal"><i class="bi bi-cash-stack me-2"></i>Amount</h5>
-                  <p class="card-text mb-3">Enter the total, or leave it blank to add up subtotal, tax and tip</p>
-
-                  <div class="row g-3">
-                    <div class="col-sm-6">
-                      <label for="subtotal" class="form-label">Subtotal</label>
-                      <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input type="number" class="form-control" id="subtotal" name="subtotal" step="0.01" min="0" placeholder="0.00"
-                               value="<?= e($old['subtotal'] ?? '') ?>">
-                      </div>
-                    </div>
-                    <div class="col-sm-6">
-                      <label for="tax" class="form-label">Tax</label>
-                      <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input type="number" class="form-control" id="tax" name="tax" step="0.01" min="0" placeholder="0.00"
-                               value="<?= e($old['tax'] ?? '') ?>">
-                      </div>
-                    </div>
-                    <div class="col-sm-6">
-                      <label for="tip" class="form-label">Tip</label>
-                      <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input type="number" class="form-control" id="tip" name="tip" step="0.01" min="0" placeholder="0.00"
-                               value="<?= e($old['tip'] ?? '') ?>">
-                      </div>
-                    </div>
-                    <div class="col-sm-6">
-                      <label for="total" class="form-label fw-bold">Total</label>
-                      <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input type="number" class="form-control fw-bold text-danger" id="total" name="total" step="0.01" min="0.01" placeholder="0.00"
-                               value="<?= e($old['total'] ?? '') ?>">
-                      </div>
-                    </div>
-                  </div>
+            <?php if (empty($filtered_tutors)): ?>
+                <div class="alert alert-info">
+                    No tutors found. Try another name or course.
                 </div>
-              </div>
-            </div>
+            <?php else: ?>
+                <!-- Tutor Cards -->
+                <div class="row g-4">
+                    <?php foreach ($filtered_tutors as $tutor): ?>
+                        <div class="col-12 col-md-6 col-lg-4">
+                            <div class="card h-100 shadow-sm">
+                                <div class="card-body d-flex flex-column">
+                                    <!-- Tutor Name -->
+                                    <div class="d-flex align-items-center mb-3">
+                                        <div class="rounded-circle bg-primary text-white
+                                                    d-flex align-items-center
+                                                    justify-content-center me-3"
+                                             style="width: 50px; height: 50px;
+                                                    font-size: 1.2rem;">
 
-          </div>
-
-          <div class="d-flex justify-content-end gap-2 mt-4">
-            <button type="reset" class="btn btn-outline-secondary">Clear</button>
-            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save Receipt</button>
-          </div>
-        </form>
-
-      </main>
+                                            <?= e(
+                                                strtoupper(
+                                                    substr($tutor['first_name'], 0, 1) .
+                                                    substr($tutor['last_name'], 0, 1)
+                                                )
+                                            ) ?>
+                                        </div>
+                                        <div>
+                                            <h5 class="card-title mb-1">
+                                                <?= e(
+                                                    $tutor['first_name'] . ' ' .
+                                                    $tutor['last_name']
+                                                ) ?>
+                                            </h5>
+                                            <small class="text-body-secondary">
+                                                Tutor
+                                            </small>
+                                        </div>
+                                    </div>
+                                    <hr>
+                                    <!-- Courses -->
+                                    <h6 class="mb-3">Courses Offered</h6>
+                                    <ul class="list-unstyled mb-4">
+                                        <?php foreach ($tutor['courses'] as $course): ?>
+                                            <li class="mb-2">
+                                                <span class="badge text-bg-primary me-1">
+                                                    <?= e($course['course_code']) ?>
+                                                </span>
+                                                <?= e($course['course_name']) ?>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                    <!-- Tutor Button -->
+                                    <div class="mt-auto">
+                                        <a href="<?= BASE_URL ?>/mockups/dashboard.php"class="btn btn-outline-primary w-100">Schedule Tutor</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </main>
     </div>
-
     <?php include_once TEMPLATE_PATH . "/footer.php"; ?>
-  </body>
+</body>
 </html>

@@ -15,6 +15,18 @@ if (!csrf_check()) {
     redirect_with($application_page, 'error', 'Your session expired. Please try again.');
 }
 
+$courses_input = $_POST['courses'] ?? '';
+if (!is_string($courses_input)) {
+    redirect_with($application_page, 'error', 'Enter the courses you wish to tutor.');
+}
+$potential_courses = trim($courses_input);
+if ($potential_courses === '') {
+    redirect_with($application_page, 'error', 'Enter the courses you wish to tutor.');
+}
+if (mb_strlen($potential_courses, 'UTF-8') > 255) {
+    redirect_with($application_page, 'error', 'Keep the courses list to 255 characters or fewer.');
+}
+
 $upload = $_FILES['application_document'] ?? null;
 if (!is_array($upload) || !isset($upload['error'])) {
     redirect_with($application_page, 'error', 'Choose a PDF document to upload.');
@@ -79,10 +91,18 @@ if (!move_uploaded_file($temporary_path, $stored_path)) {
 
 try {
     $statement = $db_connection->prepare(
-        'INSERT INTO Tutor_Application_Documents
-            (user_id, original_filename, stored_filename, mime_type, file_size)
-         VALUES (?, ?, ?, ?, ?)');
-    $statement->bind_param('isssi', $user_id, $original_name, $stored_name, $mime_type, $file_size);
+        'INSERT INTO Tutor_Application
+            (user_id, original_filename, stored_filename, mime_type, file_size, potential_courses)
+         VALUES (?, ?, ?, ?, ?, ?)');
+    $statement->bind_param(
+        'isssis',
+        $user_id,
+        $original_name,
+        $stored_name,
+        $mime_type,
+        $file_size,
+        $potential_courses
+    );
     $statement->execute();
     $statement->close();
 } catch (mysqli_sql_exception $exception) {
@@ -93,4 +113,4 @@ try {
     redirect_with($application_page, 'error', 'We could not save your application. Please try again later.');
 }
 
-redirect_with($application_page, 'message', 'Your application document was uploaded successfully.');
+redirect_with($application_page, 'message', 'Your application was submitted successfully.');

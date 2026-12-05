@@ -29,9 +29,9 @@ $redirect_page = $review_page . ($show_resolved ? '?show_resolved=1' : '');
 
 try {
     $statement = $db_connection->prepare(
-        'UPDATE Tutor_Application_Documents
+        'UPDATE Tutor_Application
          SET resolved = TRUE
-         WHERE application_document_id = ? AND resolved = FALSE');
+         WHERE application_id = ? AND resolved = FALSE');
     $statement->bind_param('i', $document_id);
     $statement->execute();
     $updated = $statement->affected_rows === 1;
@@ -40,8 +40,8 @@ try {
     if (!$updated) {
         $check_statement = $db_connection->prepare(
             'SELECT resolved
-             FROM Tutor_Application_Documents
-             WHERE application_document_id = ?');
+             FROM Tutor_Application
+             WHERE application_id = ?');
         $check_statement->bind_param('i', $document_id);
         $check_statement->execute();
         $application = $check_statement->get_result()->fetch_assoc();

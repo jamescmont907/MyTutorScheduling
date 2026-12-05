@@ -105,16 +105,17 @@ CREATE TABLE Savings_Goals(
 
 
 -- New tables
-CREATE TABLE IF NOT EXISTS Tutor_Application_Documents (
-    application_document_id int NOT NULL AUTO_INCREMENT,
+CREATE TABLE IF NOT EXISTS Tutor_Application(
+    application_id int NOT NULL AUTO_INCREMENT,
     user_id int NOT NULL,
     original_filename varchar(255) NOT NULL,
     stored_filename char(36) NOT NULL,
     mime_type varchar(100) NOT NULL,
     file_size int unsigned NOT NULL,
+    potential_courses varchar(255) NOT NULL,
     uploaded_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
     resolved boolean NOT NULL DEFAULT FALSE,
-    PRIMARY KEY (application_document_id),
+    PRIMARY KEY (application_id),
     UNIQUE KEY uq_tutor_application_stored_filename (stored_filename),
     KEY idx_tutor_application_user_uploaded (user_id, uploaded_at),
     CONSTRAINT fk_tutor_application_user

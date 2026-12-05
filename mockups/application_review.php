@@ -15,8 +15,8 @@ if (isset($_GET['document_id'])) {
 
     $statement = $db_connection->prepare(
         'SELECT stored_filename, mime_type
-         FROM Tutor_Application_Documents
-         WHERE application_document_id = ?');
+         FROM Tutor_Application
+         WHERE application_id = ?');
     $statement->bind_param('i', $document_id);
     $statement->execute();
     $document = $statement->get_result()->fetch_assoc();
@@ -73,15 +73,15 @@ $error = $_SESSION['error'] ?? null;
 unset($_SESSION['message'], $_SESSION['error']);
 
 $applications_sql =
-    'SELECT d.application_document_id, d.original_filename, d.file_size, d.uploaded_at, d.resolved,
+    'SELECT d.application_id, d.original_filename, d.potential_courses, d.file_size, d.uploaded_at, d.resolved,
             c.first_name, c.last_name, c.email
-     FROM Tutor_Application_Documents d
+     FROM Tutor_Application d
      INNER JOIN Users u ON u.user_id = d.user_id
      INNER JOIN Contacts c ON c.contact_id = u.contact_id';
 if (!$show_resolved) {
     $applications_sql .= ' WHERE d.resolved = FALSE';
 }
-$applications_sql .= ' ORDER BY d.uploaded_at DESC, d.application_document_id DESC';
+$applications_sql .= ' ORDER BY d.uploaded_at DESC, d.application_id DESC';
 
 $statement = $db_connection->prepare($applications_sql);
 $statement->execute();
@@ -134,6 +134,7 @@ $statement->close();
                   <th scope="col">Applicant</th>
                   <th scope="col">Email</th>
                   <th scope="col">Document</th>
+                  <th scope="col">Potential Courses</th>
                   <th scope="col">Size</th>
                   <th scope="col">Submitted</th>
                   <th scope="col">Status</th>
@@ -146,6 +147,7 @@ $statement->close();
                     <td><?= h($application['first_name'] . ' ' . $application['last_name']) ?></td>
                     <td><?= h($application['email']) ?></td>
                     <td><?= h($application['original_filename']) ?></td>
+                    <td><?= h($application['potential_courses']) ?></td>
                     <td><?= number_format((int) $application['file_size'] / 1048576, 2) ?> MB</td>
                     <td><?= h(date('M j, Y g:i a', strtotime($application['uploaded_at']))) ?></td>
                     <td>
@@ -157,14 +159,14 @@ $statement->close();
                     </td>
                     <td>
                       <a class="btn btn-sm btn-primary"
-                         href="<?= BASE_URL ?>/mockups/application_review.php?document_id=<?= (int) $application['application_document_id'] ?>"
+                         href="<?= BASE_URL ?>/mockups/application_review.php?document_id=<?= (int) $application['application_id'] ?>"
                          target="_blank" rel="noopener">
                         Open PDF
                       </a>
                       <?php if (!(bool) $application['resolved']): ?>
                         <form class="d-inline" method="post" action="<?= BASE_URL ?>/mockups/application_resolve.php">
                           <?= csrf_field() ?>
-                          <input type="hidden" name="document_id" value="<?= (int) $application['application_document_id'] ?>">
+                          <input type="hidden" name="document_id" value="<?= (int) $application['application_id'] ?>">
                           <?php if ($show_resolved): ?>
                             <input type="hidden" name="show_resolved" value="1">
                           <?php endif; ?>

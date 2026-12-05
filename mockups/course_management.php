@@ -76,6 +76,12 @@
   function e($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
   }
+
+$courses = [
+    ['course_id' => 10, 'course_code' => 'CSC207', 'course_name' => 'Programming Logic'],
+    ['course_id' => 11, 'course_code' => 'CSC 207', 'course_name' => 'Object Oriented Programming'],
+    ['course_id' => 12, 'course_code' => 'CSC 321', 'course_name' => 'Algorithms'],
+];
 ?>
 
 <!doctype html>
@@ -94,124 +100,58 @@
       <main id="main-content" tabindex="-1" role="main" class="flex-grow-1 p-4">
         <h1>Course Management</h1>
         <p>Create/Modify Courses and edit Tutor course information</p>
-        <div class="btn-group mb-4" role="group" aria-label="Transaction actions">
-          <button type="button" class="btn btn-primary">Apply as Tutor</button>
-        </div>
-
-        <?php if ($receipt_success): ?>
-          <div class="alert alert-success" role="alert"><?= e($receipt_success) ?></div>
-        <?php endif; ?>
-        <?php if ($receipt_error): ?>
-          <div class="alert alert-danger" role="alert"><?= e($receipt_error) ?></div>
-        <?php endif; ?>
-
-        <?php if (empty($accounts)): ?>
-          <div class="alert alert-warning" role="alert">
-            You don't have any accounts yet. Add one on the
-            <a href="<?= BASE_URL ?>/mockups/accounts.php">Accounts</a> page first.
-          </div>
-        <?php endif; ?>
+        
+        
+        
+        
 
         <form action="<?= SRC_PATH ?>/add_receipt_submit.php" method="POST">
           <div class="row g-4">
 
             <div class="col-lg-6">
-              <div class="card h-100">
-                <div class="card-body p-3">
-                  <h5 class="card-title fw-normal"><i class="bi bi-shop me-2"></i>Details</h5>
-                  <p class="card-text mb-3">Where and when you made the purchase</p>
-
-                  <div class="mb-3">
-                    <label for="merchant" class="form-label">Merchant <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control" id="merchant" name="merchant"
-                           list="merchant-list" placeholder="e.g. Walmart" maxlength="255"
-                           value="<?= e($old['merchant'] ?? '') ?>" required>
-                    <datalist id="merchant-list">
-                      <?php foreach ($merchants as $m): ?>
-                        <option value="<?= e($m['description']) ?>">
-                      <?php endforeach; ?>
-                    </datalist>
-                  </div>
-
-                  <div class="mb-3">
-                    <label for="receipt_date" class="form-label">Date <span class="text-danger">*</span></label>
-                    <input type="date" class="form-control" id="receipt_date" name="receipt_date"
-                           value="<?= e($old['receipt_date'] ?? date('Y-m-d')) ?>" required>
-                  </div>
-
-                  <div class="row g-3">
-                    <div class="col-sm-6">
-                      <label for="category_id" class="form-label">Category <span class="text-danger">*</span></label>
-                      <select class="form-select" id="category_id" name="category_id" required>
-                        <option value="">Select</option>
-                        <?php foreach ($categories as $c): ?>
-                          <option value="<?= e($c['category_id']) ?>"
-                            <?= (($old['category_id'] ?? '') == $c['category_id']) ? 'selected' : '' ?>>
-                            <?= e($c['category_name']) ?>
-                          </option>
-                        <?php endforeach; ?>
-                      </select>
-                    </div>
-                    <div class="col-sm-6">
-                      <label for="account_id" class="form-label">Paid From <span class="text-danger">*</span></label>
-                      <select class="form-select" id="account_id" name="account_id" required>
-                        <option value="">Select</option>
-                        <?php foreach ($accounts as $type => $list): ?>
-                          <optgroup label="<?= e($account_labels[$type] ?? $type) ?>">
-                            <?php foreach ($list as $a): ?>
-                              <option value="<?= e($a['account_id']) ?>"
-                                <?= (($old['account_id'] ?? '') == $a['account_id']) ? 'selected' : '' ?>>
-                                <?= e($a['account_name']) ?>
-                              </option>
-                            <?php endforeach; ?>
-                          </optgroup>
-                        <?php endforeach; ?>
-                      </select>
-                    </div>
-                  </div>
+              <section class="card h-100" aria-labelledby="current-courses-heading">
+                <div class="card-header">
+                  <h2 class="h5 mb-0" id="current-courses-heading">Current Courses</h2> <!-- connect to database and create menu that allows deletion of courses -->
                 </div>
-              </div>
+                <div class="card-body">
+                  <?php if (empty($courses)): ?>
+                    <p class="text-muted mb-0">No currently offered courses.</p>
+                  <?php else: ?>
+                    <ul class="list-group list-group-flush">
+                      <?php foreach ($courses as $course): ?>
+                        <li class="list-group-item px-0">
+                          <strong><?= e($course['course_name']) ?></strong>
+                          <span class="text-muted ms-2"><?= e($course['course_code']) ?></span>
+                        </li>
+                      <?php endforeach; ?>
+                    </ul>
+                  <?php endif; ?>
+                </div>
+              </section>
             </div>
 
             <div class="col-lg-6">
               <div class="card h-100">
                 <div class="card-body p-3">
-                  <h5 class="card-title fw-normal"><i class="bi bi-cash-stack me-2"></i>Amount</h5>
-                  <p class="card-text mb-3">Enter the total, or leave it blank to add up subtotal, tax and tip</p>
+                  <h5 class="card-title fw-normal"><i class="bi bi-cash-stack me-2"></i>Add a New Course</h5>
+                  <p class="card-text mb-3">Enter the Course Details</p>
 
                   <div class="row g-3">
                     <div class="col-sm-6">
-                      <label for="subtotal" class="form-label">Subtotal</label>
+                      <label for="subtotal" class="form-label">Course Code</label>
                       <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input type="number" class="form-control" id="subtotal" name="subtotal" step="0.01" min="0" placeholder="0.00"
-                               value="<?= e($old['subtotal'] ?? '') ?>">
+                        <input type="text" class="form-control" id="course_code" name="course_code"
+                               value="<?= e($old['course_code'] ?? '') ?>">
                       </div>
                     </div>
                     <div class="col-sm-6">
-                      <label for="tax" class="form-label">Tax</label>
+                      <label for="tax" class="form-label">Course Name</label>
                       <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input type="number" class="form-control" id="tax" name="tax" step="0.01" min="0" placeholder="0.00"
-                               value="<?= e($old['tax'] ?? '') ?>">
+                        <input type="text" class="form-control" id="course_name" name="course_name"
+                               value="<?= e($old['course_name'] ?? '') ?>">
                       </div>
                     </div>
-                    <div class="col-sm-6">
-                      <label for="tip" class="form-label">Tip</label>
-                      <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input type="number" class="form-control" id="tip" name="tip" step="0.01" min="0" placeholder="0.00"
-                               value="<?= e($old['tip'] ?? '') ?>">
-                      </div>
-                    </div>
-                    <div class="col-sm-6">
-                      <label for="total" class="form-label fw-bold">Total</label>
-                      <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input type="number" class="form-control fw-bold text-danger" id="total" name="total" step="0.01" min="0.01" placeholder="0.00"
-                               value="<?= e($old['total'] ?? '') ?>">
-                      </div>
-                    </div>
+                    
                   </div>
                 </div>
               </div>
@@ -221,7 +161,7 @@
 
           <div class="d-flex justify-content-end gap-2 mt-4">
             <button type="reset" class="btn btn-outline-secondary">Clear</button>
-            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save Receipt</button>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save Course</button> <!-- attach to database when courses table is created -->
           </div>
         </form>
 
