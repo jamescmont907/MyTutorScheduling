@@ -145,7 +145,7 @@ $role_title = "user";
 $insert_role->execute();
 
 $role_id = 3;
-$role_title = "guest";
+$role_title = "tutor";
 $insert_role->execute();
 
 $insert_role->close();

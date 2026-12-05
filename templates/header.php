@@ -52,7 +52,7 @@ if (!isset($_SESSION)) {
         <?php
           /* User Information */
           if (isset($_SESSION['user_name']) && $_SESSION['user_role'] == 3) { // Only display when user is logged in
-            echo '<li class="nav-item"><a class="nav-link" href="' . BASE_URL . '/dashboards/guest/">Guest Dashboard</a></li>';
+            echo '<li class="nav-item"><a class="nav-link" href="' . BASE_URL . '/dashboards/tutor/">Tutor Dashboard</a></li>';
           }
         ?>
       </ul>

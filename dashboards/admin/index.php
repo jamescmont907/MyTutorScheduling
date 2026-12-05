@@ -11,17 +11,27 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 0); // set to 1 to display errors, 0 to hide them
 
-  /* Quick Paths */
-  /* note the 2 after __FILE__, because it's 3 directories deep */
-  include_once (realpath(dirname(__FILE__, 3).'/php/session.php'));
-  include_once (realpath(dirname(__FILE__, 3).'/php/path.php'));
-  // Session will be included in header.php
-  
-  /* Check Role */
-  include_once (ROOT_SRC_PATH .'/check_admin.php');
+include_once realpath(dirname(__FILE__, 3) . '/php/session.php');
+include_once realpath(dirname(__FILE__, 3) . '/php/path.php');
+include_once ROOT_SRC_PATH . '/check_admin.php';
+include_once ROOT_SRC_PATH . '/finance.php';
 
-  /* Page Name */
-  $page_name = "admin";
+$page_name = 'admin';
+
+$users_statement = $db_connection->prepare(
+    'SELECT u.user_id, u.role_id, c.first_name, c.last_name, c.email, cr.username, r.role_type
+     FROM Users u
+     INNER JOIN Contacts c ON c.contact_id = u.contact_id
+     INNER JOIN Credentials cr ON cr.user_id = u.user_id
+     INNER JOIN Roles r ON r.role_id = u.role_id
+     ORDER BY u.user_id ASC');
+$users_statement->execute();
+$users = $users_statement->get_result()->fetch_all(MYSQLI_ASSOC);
+$users_statement->close();
+
+$roles_result = $db_connection->query('SELECT role_id, role_type FROM Roles ORDER BY role_id ASC');
+$roles = $roles_result->fetch_all(MYSQLI_ASSOC);
+$roles_result->free();
 
 ?>
 <!doctype html>
@@ -38,77 +48,97 @@ ini_set('display_errors', 0); // set to 1 to display errors, 0 to hide them
     <?php include_once TEMPLATE_PATH . "/sidebar.php"; ?>
 
     <main id="main-content" tabindex="-1" role="main" class="flex-grow-1 p-4">
+    <h1>Welcome <?= h($_SESSION['user_first']) ?></h1>
+    <p class="lead">This is the <?= h($_SESSION['user_type']) ?> dashboard.</p>
+    <p>Only users with the <?= h($_SESSION['user_type']) ?> role can access this page.</p>
 
-    <div class="container text-center">
-  <div class="row align-items-center">
-    
-    <div class="col">
-      <div class="mb-6">
-      <h1>Welcome <?php echo htmlspecialchars($_SESSION['user_first'], ENT_QUOTES, 'UTF-8') ?></h1>
-      <p class="lead">This is the <?php echo htmlspecialchars($_SESSION['user_type'], ENT_QUOTES, 'UTF-8') ?> dashboard.</p>
-      <p>Only users with the <?php echo htmlspecialchars($_SESSION['user_type'], ENT_QUOTES, 'UTF-8') ?> role can access this page.</p>
-      </div>
-      <hr class="mb-4">
-      <section class="mb-4">
+    <?php include ROOT_SRC_PATH . '/error_rprt.php'; ?>
+
+    <section class="mb-4">
       <h2>All System Users</h2>
-      <table class="table">
-  <thead>
-    <tr>
-      <th scope="col">#</th>
-      <th scope="col">First</th>
-      <th scope="col">Last</th>
-      <th scope="col">Email</th>
-      <th scope="col">Username</th>
-      <th scope="col">Role</th>
-    </tr>
-  </thead>
-  <tbody>
-    <?php
-      include_once (ROOT_PATH . '/php/config.php');
-
-      $result = $db_connection->query(
-        "SELECT 
-            u.user_id,
-            c.first_name,
-            c.last_name,
-            c.email,
-            cr.username,
-            r.role_type
-        FROM Users u
-        INNER JOIN Contacts c ON u.contact_id = c.contact_id
-        INNER JOIN Credentials cr ON u.user_id = cr.user_id
-        INNER JOIN Roles r ON u.role_id = r.role_id
-        ORDER BY u.user_id ASC");
-
-      if ($result->num_rows > 0) {
-        // output data of each row
-        while($row = $result->fetch_assoc()) {
-          echo "<tr>";
-          echo "<th scope='row'>" . $row["user_id"] . "</th>";
-          echo "<td>" . htmlspecialchars($row["first_name"]) . "</td>";
-          echo "<td>" . htmlspecialchars($row["last_name"]) . "</td>";
-          echo "<td>" . htmlspecialchars($row["email"]) . "</td>";
-          echo "<td>" . htmlspecialchars($row["username"]) . "</td>";
-          echo "<td>" . htmlspecialchars($row["role_type"]) . "</td>";
-          echo "</tr>";
-        }
-      } else {
-        echo "<tr><td colspan='6'>No users found</td></tr>";
-      }
-      $db_connection->close();
-    ?>
-
-  </tbody>
-</table>
-</section>
-      
-    </div>
-    
-  </div>
-</div>  
-
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">First</th>
+              <th scope="col">Last</th>
+              <th scope="col">Email</th>
+              <th scope="col">Username</th>
+              <th scope="col">Role</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php if (!$users): ?>
+              <tr><td colspan="7">No users found.</td></tr>
+            <?php else: ?>
+              <?php foreach ($users as $user): ?>
+                <tr>
+                  <th scope="row"><?= (int) $user['user_id'] ?></th>
+                  <td><?= h($user['first_name']) ?></td>
+                  <td><?= h($user['last_name']) ?></td>
+                  <td><?= h($user['email']) ?></td>
+                  <td><?= h($user['username']) ?></td>
+                  <td><?= h($user['role_type']) ?></td>
+                  <td>
+                    <?php if ((int) $user['user_id'] === (int) $user_id): ?>
+                      <span class="text-muted">Current account</span>
+                    <?php else: ?>
+                      <button type="button" class="btn btn-sm btn-outline-primary"
+                              data-bs-toggle="modal" data-bs-target="#editRoleModal"
+                              data-user-id="<?= (int) $user['user_id'] ?>"
+                              data-user-name="<?= h($user['first_name'] . ' ' . $user['last_name']) ?>"
+                              data-current-role="<?= (int) $user['role_id'] ?>">
+                        Edit role
+                      </button>
+                    <?php endif; ?>
+                  </td>
+                </tr>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </tbody>
+        </table>
+      </div>
+    </section>
     </main>
   </div>
+
+  <div class="modal fade" id="editRoleModal" tabindex="-1" aria-labelledby="editRoleModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+    <form class="modal-content" action="<?= SRC_PATH ?>/admin_role_submit.php" method="POST">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="editRoleModalLabel">Edit account role</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <?= csrf_field() ?>
+        <input type="hidden" name="user_id" id="editRoleUserId">
+        <p>Choose a new role for <strong id="editRoleUserName"></strong>.</p>
+        <label for="editRoleSelect" class="form-label">Role</label>
+        <select class="form-select" name="role_id" id="editRoleSelect" required>
+          <?php foreach ($roles as $role): ?>
+            <option value="<?= (int) $role['role_id'] ?>"><?= h($role['role_type']) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save role</button>
+      </div>
+    </form>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('editRoleModal').addEventListener('show.bs.modal', function (event) {
+    const button = event.relatedTarget;
+    document.getElementById('editRoleUserId').value = button.getAttribute('data-user-id');
+    document.getElementById('editRoleUserName').textContent = button.getAttribute('data-user-name');
+    document.getElementById('editRoleSelect').value = button.getAttribute('data-current-role');
+    });
+  </script>
+
     <?php include_once (TEMPLATE_PATH . '/footer.php'); ?>
   </body>
 </html>

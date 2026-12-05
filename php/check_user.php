@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Check User Role
+ * Check Student Role
  *
  * @author    Joshua Connor <connorj4@southernct.edu>
  * @copyright 2026 
@@ -9,7 +9,7 @@
  * @version   1.0
  */
 
-// Check if user role is 2 (standard user).
+// Check if user role is 2 (student user).
 // Include after php/session.php, which sets $user_role.
 
 if ($user_role != 2) {

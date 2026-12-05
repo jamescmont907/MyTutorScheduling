@@ -102,3 +102,21 @@ CREATE TABLE Savings_Goals(
     current_amount decimal(10,2) NOT NULL DEFAULT 0.00 CHECK (current_amount >= 0),
     PRIMARY KEY(goal_id),
     FOREIGN KEY(user_id) REFERENCES Users(user_id) ON DELETE CASCADE);
+
+
+-- New tables
+CREATE TABLE IF NOT EXISTS Tutor_Application_Documents (
+    application_document_id int NOT NULL AUTO_INCREMENT,
+    user_id int NOT NULL,
+    original_filename varchar(255) NOT NULL,
+    stored_filename char(36) NOT NULL,
+    mime_type varchar(100) NOT NULL,
+    file_size int unsigned NOT NULL,
+    uploaded_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved boolean NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (application_document_id),
+    UNIQUE KEY uq_tutor_application_stored_filename (stored_filename),
+    KEY idx_tutor_application_user_uploaded (user_id, uploaded_at),
+    CONSTRAINT fk_tutor_application_user
+        FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
