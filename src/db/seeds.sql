@@ -1,16 +1,114 @@
+
 -- ======================================================================
--- Simple Finance - fake data for the 3 sample users from php/start.php
--- user_id 1 johndoe (admin), 2 janesmith (user), 3 charliebrown (guest)
+-- Tutor Scheduling - Course Catalog
 --
--- Import AFTER schema.sql. Re-importing is safe: every finance table is
--- emptied first, so you won't get duplicates.
+-- Adds the SCSU courses available for tutoring.
+-- Does not delete existing appointments, tutor assignments, or availability.
 --
+-- Run after schema.sql:
 -- mysql -u root login_db < src/db/seeds.sql
 -- ======================================================================
 
 USE login_db;
-DELETE FROM Tutor_Application;
-DELETE FROM Tutor_Courses;
-DELETE FROM Tutor_Availability;
-DELETE FROM Appointments;
-DELETE FROM Courses;
+
+INSERT IGNORE INTO Courses (course_code, course_name) VALUES
+('ACC-200', 'Principles of Financial Accounting'),
+('ACC-310', 'Intermediate Accounting I'),
+('ANT-101', 'Cultural Anthropology'),
+('ANT-102', 'Biological Anthropology'),
+('ART-104', 'History of Western Art I'),
+('ART-114', 'Digital Foundations for Art & Design'),
+('ART-215', 'Graphic Design I'),
+('BIO-100', 'Fundamentals of Biology'),
+('BIO-102', 'Biology I'),
+('BIO-103', 'Biology II'),
+('BIO-120', 'Microbiology'),
+('BIO-200', 'Human Anatomy & Physiology I'),
+('BIO-201', 'Human Anatomy & Physiology II'),
+('BIO-301', 'Physiology'),
+('BIS-370', 'Business Information Systems'),
+('CHE-103', 'Crime Scene Chemistry'),
+('CHE-120', 'General Chemistry I'),
+('CHE-121', 'General Chemistry II'),
+('CHE-125', 'Introduction to General, Organic and Biochemistry'),
+('CHE-260', 'Organic Chemistry I'),
+('CHE-261', 'Organic Chemistry II'),
+('CHE-450', 'Chemistry Capstone'),
+('CMS-101', 'Introduction to Communication'),
+('CMS-201', 'Communication Theory'),
+('CSC-152', 'CS1: Programming Fundamentals'),
+('CSC-200', 'Introduction to Computer Science'),
+('CSC-207', 'Data Structures'),
+('CSC-212', 'Computer Organization'),
+('DSC-100', 'Introduction to Data Science'),
+('ECO-100', 'Principles of Economics'),
+('ECO-101', 'Principles of Microeconomics'),
+('ECO-270', 'Money and Banking'),
+('EDU-106', 'New Literacies: Digital Text and Tools for Learning'),
+('EDU-200', 'Teachers, Schools, and Society'),
+('ENG-110', 'Fundamentals of Academic Writing'),
+('ENG-112', 'Writing Arguments'),
+('ENG-201', 'Introduction to Creative Writing'),
+('ENG-202', 'Introduction to Poetry Writing'),
+('ENG-217', 'Introduction to Literature'),
+('ENG-312', 'English Grammar Systems'),
+('ESC-103', 'General Geology'),
+('FIN-300', 'Financial Management'),
+('FIN-341', 'Investments'),
+('GEO-201', 'Physical Geography'),
+('HIS-101', 'Western Civilization I'),
+('HIS-111', 'United States History I'),
+('HIS-200', 'Historical Methods'),
+('HLS-240', 'Health and Lifestyle'),
+('HMS-283', 'Functional Anatomy'),
+('HMS-384', 'Exercise Physiology'),
+('INQ-101', 'Intellectual and Creative Inquiry'),
+('MAT-095', 'Introductory and Intermediate Algebra Support'),
+('MAT-100', 'Intermediate Algebra'),
+('MAT-103', 'Mathematics for Liberal Arts'),
+('MAT-104', 'Mathematics All Around Us'),
+('MAT-105', 'Mathematics for Elementary Education I'),
+('MAT-106', 'Mathematics for Elementary Education II'),
+('MAT-107', 'Elementary Statistics'),
+('MAT-108', 'Mathematics for the Natural Sciences'),
+('MAT-111', 'Extended Algebra for Business and Science'),
+('MAT-112', 'Algebra for Business and the Sciences'),
+('MAT-118', 'Extended Precalculus: Algebra'),
+('MAT-120', 'Precalculus: Algebra'),
+('MAT-122', 'Precalculus'),
+('MAT-125', 'Applied Business Mathematics'),
+('MAT-150', 'Calculus I'),
+('MAT-151', 'Calculus II'),
+('MAT-178', 'Discrete Mathematics'),
+('MAT-221', 'Intermediate Applied Statistics'),
+('MAT-250', 'Foundations of Mathematics'),
+('MAT-252', 'Calculus III'),
+('MAT-372', 'Linear Algebra'),
+('MGT-240', 'Principles of Management'),
+('MGT-450', 'Strategic Management'),
+('MKT-200', 'Principles of Marketing'),
+('MUS-117', 'Music Appreciation'),
+('MUS-207', 'Music History'),
+('MUS-225', 'Music Theory I'),
+('MUS-237', 'Fundamentals of Piano I'),
+('MUT-100', 'Introduction to Music Therapy'),
+('NUR-340', 'Transition to Professional Practice'),
+('NUR-341', 'Health Assessment in Nursing'),
+('NUR-342', 'Evidence-Based Nursing Interventions'),
+('NUR-343', 'Integrated Pathophysiology and Pharmacology I'),
+('NUR-352', 'Adult Health I'),
+('PCH-200', 'Personal Health'),
+('PHY-103', 'Physics through Inquiry'),
+('PHY-200', 'General Physics I'),
+('PHY-230', 'Physics for Scientists and Engineers I'),
+('PHY-231', 'Physics for Scientists and Engineers II'),
+('PSC-200', 'American Government'),
+('PSY-100', 'General Psychology'),
+('PSY-210', 'Developmental Psychology'),
+('PSY-228', 'Social Psychology'),
+('PSY-259', 'Research Methods in Psychology'),
+('REC-120', 'Introduction to Recreation'),
+('SOC-100', 'Introduction to Sociology'),
+('SOC-162', 'Social Problems'),
+('SOC-201', 'Sociological Theory'),
+('SPA-101', 'Spanish II');
