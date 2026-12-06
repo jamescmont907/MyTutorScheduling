@@ -14,7 +14,7 @@ ini_set('display_errors', 0); // set to 1 to display errors, 0 to hide them
 include_once realpath(dirname(__FILE__, 3) . '/php/session.php');
 include_once realpath(dirname(__FILE__, 3) . '/php/path.php');
 include_once ROOT_SRC_PATH . '/check_admin.php';
-include_once ROOT_SRC_PATH . '/finance.php';
+include_once ROOT_SRC_PATH . '/helper_functions.php';
 
 $page_name = 'admin';
 

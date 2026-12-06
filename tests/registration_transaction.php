@@ -17,8 +17,7 @@ function registrationCounts(mysqli $db): array {
 $before = registrationCounts($db_connection);
 $username = 'transaction_test_' . bin2hex(random_bytes(6));
 $account = ['first_name' => 'Rollback', 'last_name' => 'Test',
-    'email' => 'rollback@example.com', 'phone' => '555-0100',
-    'street' => '', 'street_additional' => '', 'city' => '', 'state' => '', 'zip' => null,
+    'email' => 'rollback@example.com',
     'username' => $username, 'password' => 'Transaction-test-password'];
 $userId = null;
 $contactId = null;
@@ -26,6 +25,14 @@ try {
     $userId = createAccount($db_connection, $account);
     $row = $db_connection->query('SELECT contact_id FROM Users WHERE user_id = ' . (int) $userId)->fetch_assoc();
     $contactId = (int) $row['contact_id'];
+    $contact = $db_connection->query(
+        'SELECT phone, street_1, street_2, city, state_code, post_code FROM Contacts WHERE contact_id = ' . $contactId
+    )->fetch_assoc();
+    ensure(
+        $contact['phone'] === null && $contact['street_1'] === null && $contact['street_2'] === null
+            && $contact['city'] === null && $contact['state_code'] === null && $contact['post_code'] === null,
+        'Optional contact details should default to NULL'
+    );
     $afterSuccess = registrationCounts($db_connection);
     foreach ($before as $table => $count) {
         ensure($afterSuccess[$table] === $count + 1, "Successful commit missing from $table");

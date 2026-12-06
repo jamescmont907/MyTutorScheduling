@@ -18,7 +18,7 @@
     exit();
   }
   include_once (ROOT_SRC_PATH . '/config.php');
-  include_once (ROOT_SRC_PATH . '/finance.php');
+  include_once (ROOT_SRC_PATH . '/helper_functions.php');
   $user_id = $_SESSION['user_id'];
   $applicant_name = $_SESSION['user_first'] ?? '';
 

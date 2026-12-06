@@ -1,7 +1,7 @@
 <?php
 include_once realpath(dirname(__FILE__, 2) . '/php/session.php');
 include_once ROOT_SRC_PATH . '/check_admin.php';
-include_once ROOT_SRC_PATH . '/finance.php';
+include_once ROOT_SRC_PATH . '/helper_functions.php';
 
 $review_page = BASE_URL . '/mockups/application_review.php';
 

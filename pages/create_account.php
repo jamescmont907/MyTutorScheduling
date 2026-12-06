@@ -41,36 +41,12 @@
               <input type="email" class="form-control" id="email" placeholder="Enter Email Address" name="email" required>
             </div>
             <div class="input-group mb-3">
-              <label for="phone" class="visually-hidden">Phone number</label>
-              <input type="tel" class="form-control" id="phone" placeholder="Enter Phone Number" name="phone" required>
-            </div>
-            <div class="input-group mb-3">
               <label for="username" class="visually-hidden">Username</label>
               <input type="text" class="form-control" id="username"  placeholder="Enter username" name="username" required>
             </div>
             <div class="input-group mb-3">
               <label for="exampleInputPassword1" class="visually-hidden">Password</label>
               <input type="password" class="form-control" id="exampleInputPassword1" placeholder="Password" name="password" required>
-            </div>
-            <div class="input-group mb-3">
-              <label for="street" class="visually-hidden">Street address</label>
-              <input type="text" class="form-control" id="street" placeholder="Enter Street Address" name="street" >
-            </div>
-            <div class="input-group mb-3">
-              <label for="street_additional" class="visually-hidden">Apartment or unit</label>
-              <input type="text" class="form-control" id="street_additional" placeholder="Enter Street Additional" name="street_additional">
-            </div>
-            <div class="input-group mb-3">
-              <label for="city" class="visually-hidden">City</label>
-              <input type="text" class="form-control" id="city" placeholder="Enter City" name="city" >
-            </div>
-            <div class="input-group mb-3">
-              <label for="state" class="visually-hidden">State</label>
-              <input type="text" class="form-control" id="state" placeholder="Enter State" name="state" >
-            </div>
-            <div class="input-group mb-3">
-              <label for="zip" class="visually-hidden">ZIP code</label>
-              <input type="text" class="form-control" id="zip" placeholder="Enter Zip Code" name="zip" >
             </div>
             <?php
               /* Error Message */

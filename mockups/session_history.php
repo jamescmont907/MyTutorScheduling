@@ -18,64 +18,38 @@
     exit();
   }
   include_once (ROOT_SRC_PATH . '/config.php');
-  $user_id = $_SESSION['user_id'];
-
-  /* accounts of users */
-  $accounts = [];
+  $user_id = (int) $_SESSION['user_id'];
   $stmt = $db_connection->prepare(
-    "SELECT account_id, account_name, account_type
-    FROM Accounts
-    WHERE user_id = ?
-    ORDER BY FIELD(account_type, 'checking', 'savings', 'credit', 'cash'), account_name");
-  $stmt->bind_param("i", $user_id);
+    "SELECT a.appointment_date, a.start_time, a.end_time, a.status,
+            a.tutor_id, a.student_id,
+            c.course_code, c.course_name,
+            tutor_contact.first_name AS tutor_first_name,
+            tutor_contact.last_name AS tutor_last_name,
+            student_contact.first_name AS student_first_name,
+            student_contact.last_name AS student_last_name
+     FROM Appointments a
+     JOIN Courses c ON c.course_id = a.course_id
+     JOIN Users tutor ON tutor.user_id = a.tutor_id
+     JOIN Contacts tutor_contact ON tutor_contact.contact_id = tutor.contact_id
+     JOIN Users student ON student.user_id = a.student_id
+     JOIN Contacts student_contact ON student_contact.contact_id = student.contact_id
+     WHERE (a.student_id = ? OR a.tutor_id = ?)
+       AND (TIMESTAMP(a.appointment_date, a.end_time) < CURRENT_TIMESTAMP
+            OR a.status IN ('completed', 'canceled'))
+     ORDER BY a.appointment_date DESC, a.start_time DESC");
+  $stmt->bind_param("ii", $user_id, $user_id);
   $stmt->execute();
-  $result = $stmt->get_result();
-  while ($row = $result->fetch_assoc()) {
-    $accounts[$row['account_type']][] = $row;
+  $sessions = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+  $stmt->close();
+
+  function e($value): string {
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
   }
-  $stmt->close();
-
-  $categories = [];
-  $stmt = $db_connection->prepare(
-    "SELECT category_id, category_name
-    FROM Categories
-    WHERE user_id IS NULL OR user_id = ?
-    ORDER BY category_name");
-  $stmt->bind_param("i", $user_id);
-  $stmt->execute();
-  $categories = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-  $stmt->close();
-
-
-  $receipt_success= $_SESSION['receipt_success'] ?? null;
-  $receipt_error= $_SESSION['receipt_error'] ?? null;
-  $old= $_SESSION['receipt_old'] ?? [];
-  unset($_SESSION['receipt_success'], $_SESSION['receipt_error'], $_SESSION['receipt_old']);
-
-  $account_labels = [
-    'checking' => 'Checking',
-    'savings'=> 'Savings',
-    'credit' => 'Credit Card',
-    'cash'=> 'Cash',
+  $status_classes = [
+    'scheduled' => 'text-bg-primary',
+    'completed' => 'text-bg-success',
+    'canceled' => 'text-bg-secondary',
   ];
-  
-    /* merchants this user has used before - suggestions for the Merchant box */
-  $merchants = [];
-  $stmt = $db_connection->prepare(
-    "SELECT DISTINCT t.description
-    FROM Transactions t
-    JOIN Accounts a ON a.account_id = t.account_id
-    WHERE a.user_id = ? AND t.type_id = 2
-    ORDER BY t.description");
-  $stmt->bind_param("i", $user_id);
-  $stmt->execute();
-  $merchants = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-  $stmt->close();
-
-  /* safely print values into the HTML */
-  function e($value) {
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
-  }
 ?>
 
 <!doctype html>
@@ -95,132 +69,52 @@
         <h1>Session History</h1>
         <p>View your past tutoring sessions</p>
 
-        <?php if ($receipt_success): ?>
-          <div class="alert alert-success" role="alert"><?= e($receipt_success) ?></div>
-        <?php endif; ?>
-        <?php if ($receipt_error): ?>
-          <div class="alert alert-danger" role="alert"><?= e($receipt_error) ?></div>
-        <?php endif; ?>
-
-        <?php if (empty($accounts)): ?>
-          <div class="alert alert-warning" role="alert">
-            You don't have any accounts yet. Add one on the
-            <a href="<?= BASE_URL ?>/mockups/accounts.php">Accounts</a> page first.
-          </div>
-        <?php endif; ?>
-
-        <form action="<?= SRC_PATH ?>/add_receipt_submit.php" method="POST">
-          <div class="row g-4">
-
-            <div class="col-lg-6">
-              <div class="card h-100">
-                <div class="card-body p-3">
-                  <h5 class="card-title fw-normal"><i class="bi bi-shop me-2"></i>Details</h5>
-                  <p class="card-text mb-3">Where and when you made the purchase</p>
-
-                  <div class="mb-3">
-                    <label for="merchant" class="form-label">Merchant <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control" id="merchant" name="merchant"
-                           list="merchant-list" placeholder="e.g. Walmart" maxlength="255"
-                           value="<?= e($old['merchant'] ?? '') ?>" required>
-                    <datalist id="merchant-list">
-                      <?php foreach ($merchants as $m): ?>
-                        <option value="<?= e($m['description']) ?>">
-                      <?php endforeach; ?>
-                    </datalist>
-                  </div>
-
-                  <div class="mb-3">
-                    <label for="receipt_date" class="form-label">Date <span class="text-danger">*</span></label>
-                    <input type="date" class="form-control" id="receipt_date" name="receipt_date"
-                           value="<?= e($old['receipt_date'] ?? date('Y-m-d')) ?>" required>
-                  </div>
-
-                  <div class="row g-3">
-                    <div class="col-sm-6">
-                      <label for="category_id" class="form-label">Category <span class="text-danger">*</span></label>
-                      <select class="form-select" id="category_id" name="category_id" required>
-                        <option value="">Select</option>
-                        <?php foreach ($categories as $c): ?>
-                          <option value="<?= e($c['category_id']) ?>"
-                            <?= (($old['category_id'] ?? '') == $c['category_id']) ? 'selected' : '' ?>>
-                            <?= e($c['category_name']) ?>
-                          </option>
-                        <?php endforeach; ?>
-                      </select>
-                    </div>
-                    <div class="col-sm-6">
-                      <label for="account_id" class="form-label">Paid From <span class="text-danger">*</span></label>
-                      <select class="form-select" id="account_id" name="account_id" required>
-                        <option value="">Select</option>
-                        <?php foreach ($accounts as $type => $list): ?>
-                          <optgroup label="<?= e($account_labels[$type] ?? $type) ?>">
-                            <?php foreach ($list as $a): ?>
-                              <option value="<?= e($a['account_id']) ?>"
-                                <?= (($old['account_id'] ?? '') == $a['account_id']) ? 'selected' : '' ?>>
-                                <?= e($a['account_name']) ?>
-                              </option>
-                            <?php endforeach; ?>
-                          </optgroup>
-                        <?php endforeach; ?>
-                      </select>
-                    </div>
-                  </div>
-                </div>
+        <div class="card">
+          <div class="card-body">
+            <?php if (empty($sessions)): ?>
+              <p class="text-muted mb-0">No past tutoring sessions were found for your account.</p>
+            <?php else: ?>
+              <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th scope="col">Date</th>
+                      <th scope="col">Time</th>
+                      <th scope="col">Course</th>
+                      <th scope="col">Other participant</th>
+                      <th scope="col">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <?php foreach ($sessions as $session): ?>
+                      <?php
+                        $is_tutor = (int) $session['tutor_id'] === $user_id;
+                        $participant = $is_tutor
+                          ? trim($session['student_first_name'] . ' ' . $session['student_last_name'])
+                          : trim($session['tutor_first_name'] . ' ' . $session['tutor_last_name']);
+                      ?>
+                      <tr>
+                        <td><?= e(date('M j, Y', strtotime($session['appointment_date']))) ?></td>
+                        <td>
+                          <?= e(date('g:i A', strtotime($session['start_time']))) ?>
+                          &ndash;
+                          <?= e(date('g:i A', strtotime($session['end_time']))) ?>
+                        </td>
+                        <td><?= e(trim($session['course_code'] . ' ' . $session['course_name'])) ?></td>
+                        <td><?= e($participant) ?></td>
+                        <td>
+                          <span class="badge <?= e($status_classes[$session['status']] ?? 'text-bg-light') ?>">
+                            <?= e(ucfirst($session['status'])) ?>
+                          </span>
+                        </td>
+                      </tr>
+                    <?php endforeach; ?>
+                  </tbody>
+                </table>
               </div>
-            </div>
-
-            <div class="col-lg-6">
-              <div class="card h-100">
-                <div class="card-body p-3">
-                  <h5 class="card-title fw-normal"><i class="bi bi-cash-stack me-2"></i>Amount</h5>
-                  <p class="card-text mb-3">Enter the total, or leave it blank to add up subtotal, tax and tip</p>
-
-                  <div class="row g-3">
-                    <div class="col-sm-6">
-                      <label for="subtotal" class="form-label">Subtotal</label>
-                      <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input type="number" class="form-control" id="subtotal" name="subtotal" step="0.01" min="0" placeholder="0.00"
-                               value="<?= e($old['subtotal'] ?? '') ?>">
-                      </div>
-                    </div>
-                    <div class="col-sm-6">
-                      <label for="tax" class="form-label">Tax</label>
-                      <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input type="number" class="form-control" id="tax" name="tax" step="0.01" min="0" placeholder="0.00"
-                               value="<?= e($old['tax'] ?? '') ?>">
-                      </div>
-                    </div>
-                    <div class="col-sm-6">
-                      <label for="tip" class="form-label">Tip</label>
-                      <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input type="number" class="form-control" id="tip" name="tip" step="0.01" min="0" placeholder="0.00"
-                               value="<?= e($old['tip'] ?? '') ?>">
-                      </div>
-                    </div>
-                    <div class="col-sm-6">
-                      <label for="total" class="form-label fw-bold">Total</label>
-                      <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input type="number" class="form-control fw-bold text-danger" id="total" name="total" step="0.01" min="0.01" placeholder="0.00"
-                               value="<?= e($old['total'] ?? '') ?>">
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
+            <?php endif; ?>
           </div>
-
-          <div class="d-flex justify-content-end gap-2 mt-4">
-            <button type="reset" class="btn btn-outline-secondary">Clear</button>
-            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save Receipt</button>
-          </div>
-        </form>
+        </div>
 
       </main>
     </div>

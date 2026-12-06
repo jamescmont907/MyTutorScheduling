@@ -1,7 +1,7 @@
 <?php
 include_once realpath(dirname(__FILE__, 2) . '/php/session.php');
 include_once ROOT_SRC_PATH . '/check_admin.php';
-include_once ROOT_SRC_PATH . '/finance.php';
+include_once ROOT_SRC_PATH . '/helper_functions.php';
 
 if (isset($_GET['document_id'])) {
     $requested_document_id = $_GET['document_id'];
@@ -164,7 +164,7 @@ $statement->close();
                         Open PDF
                       </a>
                       <?php if (!(bool) $application['resolved']): ?>
-                        <form class="d-inline" method="post" action="<?= BASE_URL ?>/mockups/application_resolve.php">
+                        <form class="d-inline" method="post" action="<?= BASE_URL ?>/php/application_resolve.php">
                           <?= csrf_field() ?>
                           <input type="hidden" name="document_id" value="<?= (int) $application['application_id'] ?>">
                           <?php if ($show_resolved): ?>

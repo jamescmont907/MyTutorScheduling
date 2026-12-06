@@ -5,11 +5,10 @@ function createAccount(mysqli $db, array $account): int
     $db->begin_transaction();
     try {
         $contact = $db->prepare('INSERT INTO Contacts
-            (first_name, last_name, email, phone, street_1, street_2, city, state_code, post_code)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-        $contact->bind_param('sssssssss', $account['first_name'], $account['last_name'],
-            $account['email'], $account['phone'], $account['street'],
-            $account['street_additional'], $account['city'], $account['state'], $account['zip']);
+            (first_name, last_name, email)
+            VALUES (?, ?, ?)');
+        $contact->bind_param('sss', $account['first_name'], $account['last_name'],
+            $account['email']);
         $contact->execute();
         $contactId = $db->insert_id;
         $contact->close();

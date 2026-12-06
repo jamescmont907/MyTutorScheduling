@@ -10,7 +10,7 @@
 
 include_once (realpath(dirname(__FILE__).'/session.php'));   // login check + $user_id + $db_connection
 include_once (ROOT_SRC_PATH . '/check_tutor.php');            // only role 2 (tutor) may continue
-include_once (ROOT_SRC_PATH . '/finance.php');               // query helpers, h(), money(), csrf
+include_once (ROOT_SRC_PATH . '/helper_functions.php');     // query helpers
 
 /* Where the tutor pages live, for links and redirects */
 DEFINE('TUTOR_URL', BASE_URL . '/dashboards/tutor');

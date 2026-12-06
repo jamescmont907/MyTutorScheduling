@@ -10,6 +10,7 @@
   /* Quick Paths */
   include_once (realpath(dirname(__FILE__, 2).'/php/path.php'));
 
+
   /* Start The Session */
   session_start();
 
@@ -20,63 +21,7 @@
   include_once (ROOT_SRC_PATH . '/config.php');
   $user_id = $_SESSION['user_id'];
 
-  /* accounts of users */
-  $accounts = [];
-  $stmt = $db_connection->prepare(
-    "SELECT account_id, account_name, account_type
-    FROM Accounts
-    WHERE user_id = ?
-    ORDER BY FIELD(account_type, 'checking', 'savings', 'credit', 'cash'), account_name");
-  $stmt->bind_param("i", $user_id);
-  $stmt->execute();
-  $result = $stmt->get_result();
-  while ($row = $result->fetch_assoc()) {
-    $accounts[$row['account_type']][] = $row;
-  }
-  $stmt->close();
-
-  $categories = [];
-  $stmt = $db_connection->prepare(
-    "SELECT category_id, category_name
-    FROM Categories
-    WHERE user_id IS NULL OR user_id = ?
-    ORDER BY category_name");
-  $stmt->bind_param("i", $user_id);
-  $stmt->execute();
-  $categories = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-  $stmt->close();
-
-
-  $receipt_success= $_SESSION['receipt_success'] ?? null;
-  $receipt_error= $_SESSION['receipt_error'] ?? null;
-  $old= $_SESSION['receipt_old'] ?? [];
-  unset($_SESSION['receipt_success'], $_SESSION['receipt_error'], $_SESSION['receipt_old']);
-
-  $account_labels = [
-    'checking' => 'Checking',
-    'savings'=> 'Savings',
-    'credit' => 'Credit Card',
-    'cash'=> 'Cash',
-  ];
-  
-    /* merchants this user has used before - suggestions for the Merchant box */
-  $merchants = [];
-  $stmt = $db_connection->prepare(
-    "SELECT DISTINCT t.description
-    FROM Transactions t
-    JOIN Accounts a ON a.account_id = t.account_id
-    WHERE a.user_id = ? AND t.type_id = 2
-    ORDER BY t.description");
-  $stmt->bind_param("i", $user_id);
-  $stmt->execute();
-  $merchants = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-  $stmt->close();
-
-  /* safely print values into the HTML */
-  function e($value) {
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
-  }
-
+// connect to database once created
 $courses = [
     ['course_id' => 10, 'course_code' => 'CSC207', 'course_name' => 'Programming Logic'],
     ['course_id' => 11, 'course_code' => 'CSC 207', 'course_name' => 'Object Oriented Programming'],
@@ -100,10 +45,6 @@ $courses = [
       <main id="main-content" tabindex="-1" role="main" class="flex-grow-1 p-4">
         <h1>Course Management</h1>
         <p>Create/Modify Courses and edit Tutor course information</p>
-        
-        
-        
-        
 
         <form action="<?= SRC_PATH ?>/add_receipt_submit.php" method="POST">
           <div class="row g-4">
