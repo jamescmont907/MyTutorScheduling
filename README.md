@@ -6,25 +6,25 @@ A web app that lets college students book tutoring sessions with any available t
 
 ## Users
 
-| User | Needs |  
-| **Students** | Find available tutors that fit a busy schedule; get help understanding course material; keep track of scheduled sessions |  
-| **Tutors** | Set and manage their availability in an organized way; make their tutoring hours reachable by more students; keep track of booked sessions; update or cancel sessions when plans change |  
-| **Administrators** | Review tutor applications; approve or reject them based on eligibility; add approved tutors to the system; make sure only approved tutors can offer sessions |  
-| **Applicants** | Apply to become a tutor |
+| User               | Needs                                                                                                                                                                                   |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Students**       | Find available tutors that fit a busy schedule; get help understanding course material; keep track of scheduled sessions                                                                |
+| **Tutors**         | Set and manage their availability in an organized way; make their tutoring hours reachable by more students; keep track of booked sessions; update or cancel sessions when plans change |
+| **Administrators** | Review tutor applications; approve or reject them based on eligibility; add approved tutors to the system; make sure only approved tutors can offer sessions                            |
+| **Applicants**     | Apply to become a tutor                                                                                                                                                                 |
 
-## Planned features
+## Features
 
 - **Login** for students, tutors and administrators
 - **Sessions dashboard:** upcoming and past sessions for students and tutors
 - **Calendar booking:** students see open time slots and book a session
 - **Tutor availability:** tutors create, view, update and delete their time slots
 - **Search** for tutors by course or subject
-- **Notifications:** booking confirmation for the student and a new-session alert for the tutor
 - **Admin panel:** at least one administrator account can:
   - review tutor applications and open submitted resumes
   - approve or reject applicants
   - mark applications resolved so the review list stays manageable
-  - add tutors by creating their account login
+  - add tutors by managing account roles
   - remove tutors
 
 ## Tech stack
