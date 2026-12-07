@@ -8,10 +8,9 @@ A web app that lets college students book tutoring sessions with any available t
 
 | User               | Needs                                                                                                                                                                                   |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Students**       | Find available tutors that fit a busy schedule; get help understanding course material; keep track of scheduled sessions                                                                |
+| **Students**       | Find available tutors that fit a busy schedule; get help understanding course material; keep track of scheduled sessions. apply to be a tutor                                           |
 | **Tutors**         | Set and manage their availability in an organized way; make their tutoring hours reachable by more students; keep track of booked sessions; update or cancel sessions when plans change |
-| **Administrators** | Review tutor applications; approve or reject them based on eligibility; add approved tutors to the system; make sure only approved tutors can offer sessions                            |
-| **Applicants**     | Apply to become a tutor                                                                                                                                                                 |
+| **Administrators** | Review tutor applications; approve or reject them based on eligibility; add approved tutors to the system.manage courses that tutors can help with.                                     |
 
 ## Features
 
