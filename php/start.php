@@ -98,8 +98,8 @@ $create_users = $db_connection->prepare(
         user_id int NOT NULL AUTO_INCREMENT,
         role_id int NOT NULL,
         contact_id int NOT NULL,
-	    creation_date timestamp,
-	    PRIMARY KEY(user_id),
+	      creation_date timestamp,
+	      PRIMARY KEY(user_id),
         FOREIGN KEY(role_id) REFERENCES Roles(role_id),
         FOREIGN KEY(contact_id) REFERENCES Contacts(contact_id)) ENGINE=InnoDB;");
 $create_users->execute();

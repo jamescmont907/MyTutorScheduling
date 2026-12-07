@@ -4,14 +4,12 @@
 
 A web app that lets college students book tutoring sessions with any available tutor, at a time that fits their schedule.
 
-## Until project is ready and done, push to test branch
-
 ## Users
 
-| User | Needs |
-| **Students** | Find available tutors that fit a busy schedule; get help understanding course material; keep track of scheduled sessions |
-| **Tutors** | Set and manage their availability in an organized way; make their tutoring hours reachable by more students; keep track of booked sessions; update or cancel sessions when plans change |
-| **Administrators** | Review tutor applications; approve or reject them based on eligibility; add approved tutors to the system; make sure only approved tutors can offer sessions |
+| User | Needs |  
+| **Students** | Find available tutors that fit a busy schedule; get help understanding course material; keep track of scheduled sessions |  
+| **Tutors** | Set and manage their availability in an organized way; make their tutoring hours reachable by more students; keep track of booked sessions; update or cancel sessions when plans change |  
+| **Administrators** | Review tutor applications; approve or reject them based on eligibility; add approved tutors to the system; make sure only approved tutors can offer sessions |  
 | **Applicants** | Apply to become a tutor |
 
 ## Planned features
@@ -46,7 +44,6 @@ The folder **must** be named `MyTutorScheduling` and live in `C:\xampp\htdocs`, 
 cd C:/xampp/htdocs
 git clone https://github.com/jamescmont907/MyTutorScheduling.git
 cd MyTutorScheduling
-git checkout test   # or whichever branch you're working on
 ```
 
 ### 2. Start the servers
