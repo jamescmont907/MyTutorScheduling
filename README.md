@@ -69,11 +69,12 @@ Tutor applicants can upload PDF documents up to 10 MB. Administrators can review
 
 Go to http://localhost/MyTutorScheduling
 
-| Username       | Password   | Role                       |
-| -------------- | ---------- | -------------------------- |
-| `johndoe`      | `SCSU2024` | Administrator              |
-| `janesmith`    | `SCSU2025` | User (will become Student) |
-| `charliebrown` | `SCSU2026` | Guest (will become Tutor)  |
+| Username       | Password   | Role          |
+| -------------- | ---------- | ------------- |
+| `johndoe`      | `SCSU2024` | Administrator |
+| `janesmith`    | `SCSU2025` | Student       |
+| `charliebrown` | `SCSU2026` | Tutor         |
+| `johnnytest`   | `SCSU2027` | Tutor         |
 
 These are fake class accounts. Never use them for real accounts.
 

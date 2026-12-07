@@ -109,9 +109,9 @@ $create_users->close();
 $create_credentials = $db_connection->prepare(
 	"CREATE OR REPLACE TABLE Credentials(
         username varchar(255) NOT NULL,
-	    user_id int NOT NULL,
+	      user_id int NOT NULL,
         password_salted varchar(255) NOT NULL,
-	    PRIMARY KEY(username),
+	      PRIMARY KEY(username),
         FOREIGN KEY(user_id) REFERENCES Users(user_id)) ENGINE=InnoDB;");
 $create_credentials->execute();
 $create_credentials->close();
@@ -170,6 +170,14 @@ $email = "charliebrown@example.com";
 $updated = date("Y-m-d H:i:s");
 $insert_contacts->execute();
 
+$contact_id = 4;
+$last_name = "Test";
+$first_name = "Johnny";
+$email = "johnnytest@example.com";
+$updated = date("Y-m-d H:i:s");
+$insert_contacts->execute();
+
+
 $insert_contacts->close();
 
 /* Users */
@@ -192,6 +200,12 @@ $insert_users->execute();
 $user_id = 3;
 $role_id = 3;
 $contact_id = 3;
+$creation_date = date("Y-m-d H:i:s");
+$insert_users->execute();
+
+$user_id = 4;
+$role_id = 3;
+$contact_id = 4;
 $creation_date = date("Y-m-d H:i:s");
 $insert_users->execute();
 
@@ -222,6 +236,11 @@ $password_salted = crypt("SCSU2026", $salt);
 //$password_salted = password_hash("charlie123", PASSWORD_DEFAULT);
 $insert_credentials->execute();
 
+$user_id = 4;
+$username = "johnnytest";
+$password_salted = crypt("SCSU2027", $salt);
+//$password_salted = password_hash("jtest123", PASSWORD_DEFAULT);
+$insert_credentials->execute();
 $insert_credentials->close();
 
 

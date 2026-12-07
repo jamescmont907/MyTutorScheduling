@@ -1,6 +1,6 @@
 <?php
 /**
- * StudentDashboard Page
+ * Student Dashboard Page
  *
  * @author    James Montgomery
  * @updated   Owen Jaekle
@@ -137,6 +137,7 @@
         const bookingStart = document.getElementById('booking-start');
         const bookingDuration = document.getElementById('booking-duration');
         const bookingStatus = document.getElementById('booking-availability-status');
+        const bookingOpenTimes = document.getElementById('booking-open-times');
         const bookingError = document.getElementById('booking-error');
         const bookingSave = document.getElementById('booking-save');
         const bookingFeedback = document.getElementById('booking-feedback');
@@ -146,10 +147,17 @@
           SRC_PATH . '/cancel_session_submit.php',
           JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
         ) ?>;
+        const tutorOpenTimesEndpoint = <?= json_encode(
+          SRC_PATH . '/tutor_open_times.php',
+          JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ) ?>;
         const csrfToken = <?= json_encode(
           csrf_token(),
           JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
         ) ?>;
+        let selectedTutorOpenTimes = null;
+        let openTimesError = null;
+        let openTimesRequestId = 0;
 
         function localDateString(date = new Date()) {
           const year = date.getFullYear();
@@ -161,6 +169,80 @@
         function minutesFromTime(value) {
           const parts = value.slice(0, 5).split(':').map(Number);
           return parts[0] * 60 + parts[1];
+        }
+
+        function formatTime(value) {
+          const minutes = minutesFromTime(value);
+          const hours = Math.floor(minutes / 60);
+          return (hours % 12 || 12) + ':' +
+            String(minutes % 60).padStart(2, '0') + (hours >= 12 ? ' PM' : ' AM');
+        }
+
+        async function loadTutorOpenTimes() {
+          const requestId = ++openTimesRequestId;
+          const selectedDate = bookingDate.value;
+          const selectedTutor = bookingTutor.value;
+          selectedTutorOpenTimes = null;
+          openTimesError = null;
+
+          if (!selectedDate || !selectedTutor) {
+            bookingOpenTimes.textContent = 'Select a date and tutor to see open times.';
+            updateBookingAvailabilityStatus();
+            return;
+          }
+
+          if (selectedDate < localDateString()) {
+            bookingOpenTimes.textContent = 'Choose today or a future date to see open times.';
+            updateBookingAvailabilityStatus();
+            return;
+          }
+
+          bookingOpenTimes.textContent = 'Loading open times...';
+          updateBookingAvailabilityStatus();
+
+          try {
+            const query = new URLSearchParams({ date: selectedDate, tutor_id: selectedTutor });
+            const response = await fetch(tutorOpenTimesEndpoint + '?' + query.toString(), {
+              headers: { 'Accept': 'application/json' }
+            });
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+              throw new Error(result.message || 'Could not load tutor availability.');
+            }
+            if (requestId !== openTimesRequestId) {
+              return;
+            }
+
+            selectedTutorOpenTimes = result.open_times;
+            bookingOpenTimes.replaceChildren();
+            if (selectedTutorOpenTimes.length === 0) {
+              bookingOpenTimes.textContent = 'No times are open for you and this tutor on this date.';
+            } else {
+              const label = document.createElement('div');
+              const list = document.createElement('ul');
+              label.className = 'fw-semibold mb-1';
+              label.textContent = 'Times you can book on this date:';
+              list.className = 'mb-0 ps-3';
+              selectedTutorOpenTimes.forEach((window) => {
+                const item = document.createElement('li');
+                item.textContent = formatTime(window.start) + ' – ' + formatTime(window.end);
+                list.append(item);
+              });
+              bookingOpenTimes.append(label, list);
+            }
+            updateBookingAvailabilityStatus();
+          } catch (error) {
+            if (requestId !== openTimesRequestId) {
+              return;
+            }
+            selectedTutorOpenTimes = null;
+            openTimesError = error instanceof Error
+              ? error.message
+              : 'Could not load tutor availability. Please try again.';
+            bookingOpenTimes.textContent = openTimesError;
+            updateBookingAvailabilityStatus();
+          }
         }
 
         function showBookingFeedback(message, isError = false) {
@@ -237,19 +319,42 @@
           const duration = Number(bookingDuration.value);
           bookingSave.disabled = true;
 
-          if (!selectedDate || !selectedTutor || !selectedCourse || !startValue || !duration) {
-            bookingStatus.textContent = 'Choose a tutor, course, start time, and session length.';
-            bookingStatus.className = 'alert alert-info';
-            return;
-          }
-
-          if (selectedDate < localDateString()) {
+          if (selectedDate && selectedDate < localDateString()) {
             bookingStatus.textContent = 'Sessions must be scheduled for today or a future date.';
             bookingStatus.className = 'alert alert-warning';
             return;
           }
 
-          const selectedDay = weekdays[new Date(selectedDate + 'T12:00:00').getDay()];
+          if (!selectedDate || !selectedTutor || !selectedCourse) {
+            bookingStatus.textContent = 'Choose a tutor, course, start time, and session length.';
+            bookingStatus.className = 'alert alert-info';
+            return;
+          }
+
+          if (openTimesError !== null) {
+            bookingStatus.textContent = openTimesError;
+            bookingStatus.className = 'alert alert-warning';
+            return;
+          }
+
+          if (selectedTutorOpenTimes === null) {
+            bookingStatus.textContent = 'Checking this tutor’s open times...';
+            bookingStatus.className = 'alert alert-info';
+            return;
+          }
+
+          if (selectedTutorOpenTimes.length === 0) {
+            bookingStatus.textContent = 'No times are open for you and this tutor on the selected date.';
+            bookingStatus.className = 'alert alert-warning';
+            return;
+          }
+
+          if (!startValue || !duration) {
+            bookingStatus.textContent = 'Choose a start time and session length. Open times are listed above.';
+            bookingStatus.className = 'alert alert-info';
+            return;
+          }
+
           const startMinutes = minutesFromTime(startValue);
           const endMinutes = startMinutes + duration;
           const currentTime = new Date();
@@ -265,20 +370,18 @@
             return;
           }
 
-          const withinAvailability = availabilitySlots.some((slot) => (
-            String(slot.tutor_id) === selectedTutor
-            && slot.day_of_week === selectedDay
-            && minutesFromTime(slot.start_time) <= startMinutes
-            && minutesFromTime(slot.end_time) >= endMinutes
+          const withinAvailability = selectedTutorOpenTimes.some((window) => (
+            minutesFromTime(window.start) <= startMinutes
+            && minutesFromTime(window.end) >= endMinutes
           ));
 
           if (!withinAvailability) {
-            bookingStatus.textContent = 'That start time and length do not fit within this tutor’s availability.';
+            bookingStatus.textContent = 'That time is not open for you and this tutor. Choose one of the times listed above.';
             bookingStatus.className = 'alert alert-warning';
             return;
           }
 
-          bookingStatus.textContent = 'This time fits the tutor’s availability. Existing session conflicts will also be checked when booking.';
+          bookingStatus.textContent = 'This time is open for you and the selected tutor. It will be checked again when booking.';
           bookingStatus.className = 'alert alert-success';
           bookingSave.disabled = false;
         }
@@ -324,6 +427,7 @@
           });
           bookingTutor.disabled = tutorsForDay.size === 0;
           populateCourses();
+          loadTutorOpenTimes();
         }
 
         function openBookingForm(date, tutorId = null) {
@@ -335,6 +439,7 @@
           if (tutorId !== null) {
             bookingTutor.value = String(tutorId);
             populateCourses();
+            loadTutorOpenTimes();
           }
           bookingModal.show();
         }
@@ -383,7 +488,10 @@
             openBookingForm(info.dateStr.slice(0, 10));
           }
         });
-        bookingTutor.addEventListener('change', populateCourses);
+        bookingTutor.addEventListener('change', function() {
+          populateCourses();
+          loadTutorOpenTimes();
+        });
         bookingDate.addEventListener('change', populateTutors);
         bookingCourse.addEventListener('change', updateBookingAvailabilityStatus);
         bookingStart.addEventListener('input', updateBookingAvailabilityStatus);
@@ -542,6 +650,9 @@
                   <select class="form-select" name="tutor_id" id="booking-tutor" required disabled>
                     <option value="">Choose a tutor</option>
                   </select>
+                </div>
+                <div id="booking-open-times" class="alert alert-light mb-3" role="status" aria-live="polite">
+                  Select a date and tutor to see open times.
                 </div>
                 <div class="mb-3">
                   <label for="booking-course" class="form-label">Course</label>

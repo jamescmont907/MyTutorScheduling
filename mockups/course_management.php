@@ -1,8 +1,8 @@
 <?php
 /**
- * Accounts Page
+ * Course Management Page
  *
- * @author    James Montgomery
+ * @author    Owen Jaekle
  * @copyright 2026
  * @version   1.0
  */
