@@ -1,8 +1,9 @@
 <?php
 /**
- * Dashboard Page
+ * StudentDashboard Page
  *
  * @author    James Montgomery
+ * @updated   Owen Jaekle
  * @copyright 2026
  * @version   2.0
  */

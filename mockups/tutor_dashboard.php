@@ -1,8 +1,8 @@
 <?php
 /**
- * Dashboard Page
+ * Tutor Dashboard Page
  *
- * @author    James Montgomery
+ * @author    Owen Jaekle
  * @copyright 2026
  * @version   2.0
  */

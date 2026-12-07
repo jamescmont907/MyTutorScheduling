@@ -1,9 +1,8 @@
 <?php
 /**
- * Accounts Page
+ * Availability Page
  *
- * @author    James Montgomery
- * @updated   Nik Shovkomud
+ * @author    Nik Shovkomud
  * @copyright 2026
  * @version   2.0
  */

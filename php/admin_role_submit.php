@@ -1,7 +1,7 @@
 <?php
 include_once realpath(dirname(__FILE__) . '/session.php');
 include_once ROOT_SRC_PATH . '/check_admin.php';
-include_once ROOT_SRC_PATH . '/finance.php';
+include_once ROOT_SRC_PATH . '/helper_functions.php';
 
 $admin_page = BASE_URL . '/dashboards/admin/';
 

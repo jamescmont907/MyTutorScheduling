@@ -1,4 +1,13 @@
 <?php
+/**
+ * Application Review Page
+ *
+ * @author    Owen Jaekle
+ * @copyright 2026
+ * @version   2.0
+ */
+
+
 include_once realpath(dirname(__FILE__, 2) . '/php/session.php');
 include_once ROOT_SRC_PATH . '/check_admin.php';
 include_once ROOT_SRC_PATH . '/helper_functions.php';
