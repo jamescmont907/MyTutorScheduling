@@ -2,9 +2,8 @@
 /**
  * create account Page
  *
- * @author    Joshua Connor <connorj4@southernct.edu>
- * @copyright 
- * @date      2026-02-24
+ * @author    James Montgomery
+ * @copyright 2026
  * @version   1.0
  */
 

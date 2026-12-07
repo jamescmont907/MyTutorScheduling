@@ -2,16 +2,16 @@
 /**
  * Settings Page
  *
- * @author    James Montgomery (design, from mockups/settings.php)
+ * @author    James Montgomery
  * @copyright 2026
  * @version   2.0
  */
 
-  /* Login, role check, database and finance helpers */
-  include_once (realpath(dirname(__FILE__, 3).'/php/user_page.php'));
+  /* Login, role check, database */
+  include_once (realpath(dirname(__FILE__, 3).'/php/student_page.php'));
 
   /* Page Name */
-  $page_name = "user";
+  $page_name = "student";
   $active_page = 'settings';
 
   $profile = get_profile($db_connection, $user_id);

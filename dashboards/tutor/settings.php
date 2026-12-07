@@ -2,12 +2,12 @@
 /**
  * Settings Page
  *
- * @author    James Montgomery (design, from mockups/settings.php)
+ * @author    James Montgomery
  * @copyright 2026
  * @version   2.0
  */
 
-  /* Login, role check, database and finance helpers */
+  /* Login, role check, database */
   include_once (realpath(dirname(__FILE__, 3).'/php/tutor_page.php'));
 
   /* Page Name */
@@ -39,7 +39,7 @@
                 <h5 class="mb-0"><i class="bi bi-person me-2"></i>Profile Settings</h5>
               </div>
               <div class="card-body">
-                <form method="post" action="<?php echo SRC_PATH; ?>/settings_submit.php">
+                <form method="post" action="<?php echo SRC_PATH; ?>/tutor_settings_submit.php">
                   <?php echo csrf_field(); ?>
                   <div class="row">
                     <div class="col-sm-6 mb-3">

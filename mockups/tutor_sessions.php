@@ -1,6 +1,6 @@
 <?php
 /**
- * Accounts Page
+ * Tutor Session History Page
  *
  * @author    Owen Jaekle
  * @copyright 2026

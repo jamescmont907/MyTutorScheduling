@@ -31,7 +31,7 @@ if (isset($_SESSION['user_name'], $_SESSION['user_role'])) {
                 ['page' => 'search', 'label' => 'Find Tutor', 'icon' => 'bi-person-square', 'url' => '/mockups/tutor_search.php'],
                 ['page' => 'history', 'label' => 'Session History', 'icon' => 'bi-calendar3', 'url' => '/mockups/session_history.php'],
                 ['page' => 'application', 'label' => 'Become a Tutor', 'icon' => 'bi-clock', 'url' => '/mockups/tutor_application.php'],
-                ['page' => 'settings', 'label' => 'Profile', 'icon' => 'bi-gear', 'url' => '/dashboards/user/settings.php'],
+                ['page' => 'settings', 'label' => 'Profile', 'icon' => 'bi-gear', 'url' => '/dashboards/student/settings.php'],
             ];
             break;
         case 3: // update labels/ urls once new pages are made

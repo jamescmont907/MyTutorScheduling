@@ -1,13 +1,4 @@
 <?php
-/**
- * Create the database and tables for the login system
- *
- * @author    Joshua Connor <connorj4@southernct.edu>
- * updated by James Montgomerry
- * @copyright 2026 
- * 
- * @version   2.0
- */
 
 error_reporting(-1);
 ini_set('display_errors', 'On');
@@ -135,7 +126,7 @@ $role_title = "administrator";
 $insert_role->execute();
 
 $role_id = 2;
-$role_title = "user";
+$role_title = "student";
 $insert_role->execute();
 
 $role_id = 3;

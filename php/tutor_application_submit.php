@@ -2,7 +2,7 @@
 /**
  * Validate and store a tutor application document upload.
  */
-include_once realpath(dirname(__FILE__) . '/user_page.php');
+include_once realpath(dirname(__FILE__) . '/student_page.php');
 
 $application_page = BASE_URL . '/mockups/tutor_application.php';
 
