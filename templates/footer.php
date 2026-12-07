@@ -13,7 +13,7 @@
   <div class="container py-2">
     <div class="row">
       <div class="col-sm fs-6 text-center">
-        <small>&copy; <?php echo date("Y");?> CSC 330 James Montgomery </small>
+        <small>&copy; <?php echo date("Y");?> CSC 330 </small>
       </div>
     </div>
   </div>

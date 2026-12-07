@@ -18,27 +18,38 @@ if (empty($_SESSION['user_id'])) {
     exit();
 }
 include_once(ROOT_SRC_PATH . '/config.php');
-$user_id = $_SESSION['user_id'];
-/*
- *Temporary tutor data for frontend development.
- *fields follow the planned database structure.
- */
-$tutors = [
-    ['user_id' => 10,'first_name' => 'Alex','last_name' => 'Morgan','courses' => [
-      ['course_code' => 'CSC 212','course_name' => 'Data Structures'],
-      ['course_code' => 'CSC 235','course_name' => 'Web Development']
-      ]
-    ],
-    ['user_id' => 11, 'first_name' => 'Taylor','last_name' => 'Smith','courses' => [
-      ['course_code' => 'MAT 251','course_name' => 'Calculus']
-      ]
-    ],
-    ['user_id' => 12,'first_name' => 'Jordan','last_name' => 'Lee','courses' => [
-      ['course_code' => 'CSC 321','course_name' => 'Computer Architecture'],
-      ['course_code' => 'CSC 425','course_name' => 'Networking']
-      ]
-    ]
-];
+$stmt = $db_connection->prepare(
+    "SELECT DISTINCT u.user_id, c.first_name, c.last_name,
+            course.course_code, course.course_name
+     FROM Users u
+     JOIN Contacts c ON c.contact_id = u.contact_id
+     LEFT JOIN Tutor_Courses tc ON tc.user_id = u.user_id
+     LEFT JOIN Courses course ON course.course_id = tc.course_id
+     WHERE u.role_id = 3
+     ORDER BY c.last_name, c.first_name, course.course_code, course.course_name"
+);
+$stmt->execute();
+$tutors = [];
+foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+    $tutor_id = (int) $row['user_id'];
+    if (!isset($tutors[$tutor_id])) {
+        $tutors[$tutor_id] = [
+            'user_id' => $tutor_id,
+            'first_name' => $row['first_name'],
+            'last_name' => $row['last_name'],
+            'courses' => [],
+        ];
+    }
+
+    if ($row['course_code'] !== null && $row['course_name'] !== null) {
+        $tutors[$tutor_id]['courses'][] = [
+            'course_code' => $row['course_code'],
+            'course_name' => $row['course_name'],
+        ];
+    }
+}
+$stmt->close();
+$tutors = array_values($tutors);
 /* Safely print values into HTML */
 function e($value) {return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
@@ -172,14 +183,18 @@ foreach ($tutors as $tutor) {
                                     <!-- Courses -->
                                     <h6 class="mb-3">Courses Offered</h6>
                                     <ul class="list-unstyled mb-4">
-                                        <?php foreach ($tutor['courses'] as $course): ?>
-                                            <li class="mb-2">
-                                                <span class="badge text-bg-primary me-1">
-                                                    <?= e($course['course_code']) ?>
-                                                </span>
-                                                <?= e($course['course_name']) ?>
-                                            </li>
-                                        <?php endforeach; ?>
+                                        <?php if (empty($tutor['courses'])): ?>
+                                            <li class="text-body-secondary">No courses listed.</li>
+                                        <?php else: ?>
+                                            <?php foreach ($tutor['courses'] as $course): ?>
+                                                <li class="mb-2">
+                                                    <span class="badge text-bg-primary me-1">
+                                                        <?= e($course['course_code']) ?>
+                                                    </span>
+                                                    <?= e($course['course_name']) ?>
+                                                </li>
+                                            <?php endforeach; ?>
+                                        <?php endif; ?>
                                     </ul>
                                     <!-- Tutor Button -->
                                     <div class="mt-auto">

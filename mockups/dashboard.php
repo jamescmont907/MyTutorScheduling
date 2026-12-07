@@ -18,65 +18,52 @@
     header("location: " . BASE_URL . "/index.php");
     exit();
   }
+  if ((int) ($_SESSION['user_role'] ?? 0) !== 2) {
+    header("location: " . BASE_URL . "/index.php");
+    exit();
+  }
   include_once (ROOT_SRC_PATH . '/config.php');
+  include_once (ROOT_SRC_PATH . '/helper_functions.php');
   $user_id = (int) $_SESSION['user_id'];
-  $user_role = (int) ($_SESSION['user_role'] ?? 0);
 
   function e($value): string {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
   }
 
-  $calendar_events = [];
   $availability_sql = "SELECT a.day_of_week, a.start_time, a.end_time,
+                              a.user_id AS tutor_id,
                               c.first_name, c.last_name
                        FROM Tutor_Availability a
                        JOIN Users u ON u.user_id = a.user_id
-                       JOIN Contacts c ON c.contact_id = u.contact_id";
-  if ($user_role === 3) {
-    $availability_sql .= " WHERE a.user_id = ?";
-  } else {
-    $availability_sql .= " WHERE u.role_id = 3";
-  }
+                       JOIN Contacts c ON c.contact_id = u.contact_id
+                       WHERE u.role_id = 3";
   $availability_sql .= " ORDER BY c.last_name, c.first_name, a.day_of_week, a.start_time";
 
   $stmt = $db_connection->prepare($availability_sql);
-  if ($user_role === 3) {
-    $stmt->bind_param("i", $user_id);
-  }
   $stmt->execute();
   $availability = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
   $stmt->close();
 
-  $weekday_numbers = [
-    'Sunday' => 0,
-    'Monday' => 1,
-    'Tuesday' => 2,
-    'Wednesday' => 3,
-    'Thursday' => 4,
-    'Friday' => 5,
-    'Saturday' => 6,
-  ];
-  foreach ($availability as $slot) {
-    $tutor_name = trim($slot['first_name'] . ' ' . $slot['last_name']);
-    $calendar_events[] = [
-      'title' => 'Available - ' . $tutor_name,
-      'daysOfWeek' => [$weekday_numbers[$slot['day_of_week']]],
-      'startTime' => $slot['start_time'],
-      'endTime' => $slot['end_time'],
-      'startRecur' => date('Y-m-d'),
-      'display' => 'block',
-      'backgroundColor' => '#d1e7dd',
-      'borderColor' => '#198754',
-      'extendedProps' => [
-        'type' => 'availability',
-        'tutor' => $tutor_name,
-      ],
+  $tutor_courses = [];
+  $stmt = $db_connection->prepare(
+    "SELECT tc.user_id AS tutor_id, c.course_id, c.course_code, c.course_name
+     FROM Tutor_Courses tc
+     JOIN Courses c ON c.course_id = tc.course_id
+     JOIN Users u ON u.user_id = tc.user_id
+     WHERE u.role_id = 3
+     ORDER BY c.course_code, c.course_name");
+  $stmt->execute();
+  foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $course) {
+    $tutor_id = (string) $course['tutor_id'];
+    $tutor_courses[$tutor_id][] = [
+      'id' => (int) $course['course_id'],
+      'label' => trim($course['course_code'] . ' - ' . $course['course_name']),
     ];
   }
+  $stmt->close();
 
   $stmt = $db_connection->prepare(
-    "SELECT a.appointment_id, a.tutor_id, a.student_id, a.appointment_date,
-            a.start_time, a.end_time, a.status,
+    "SELECT a.appointment_id, a.tutor_id, a.appointment_date, a.start_time, a.status,
             c.course_code, c.course_name,
             tutor_contact.first_name AS tutor_first_name,
             tutor_contact.last_name AS tutor_last_name,
@@ -105,23 +92,11 @@
       : $appointment['tutor_first_name'] . ' ' . $appointment['tutor_last_name'];
     $course = trim($appointment['course_code'] . ' ' . $appointment['course_name']);
 
-    $calendar_events[] = [
-      'id' => 'appointment-' . $appointment['appointment_id'],
-      'title' => $course . ' - ' . trim($participant),
-      'start' => $appointment['appointment_date'] . 'T' . $appointment['start_time'],
-      'end' => $appointment['appointment_date'] . 'T' . $appointment['end_time'],
-      'backgroundColor' => '#0d6efd',
-      'borderColor' => '#0a58ca',
-      'extendedProps' => [
-        'type' => 'appointment',
-        'status' => $appointment['status'],
-      ],
-    ];
-
     if ($appointment['status'] === 'scheduled'
         && $start_timestamp >= time()
         && count($upcoming_sessions) < 5) {
       $upcoming_sessions[] = [
+        'appointment_id' => (int) $appointment['appointment_id'],
         'date' => $appointment['appointment_date'],
         'start_time' => $appointment['start_time'],
         'title' => $course,
@@ -139,14 +114,282 @@
     <script>
       document.addEventListener('DOMContentLoaded', function() {
         const calendarEl = document.getElementById('calendar');
+        const availabilitySlots = <?= json_encode(
+          $availability,
+          JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ) ?>;
+        const tutorCourses = <?= json_encode(
+          $tutor_courses,
+          JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ) ?>;
+        const upcomingSessions = <?= json_encode(
+          $upcoming_sessions,
+          JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ) ?>;
+        const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const bookingModalElement = document.getElementById('booking-modal');
+        const bookingModal = new bootstrap.Modal(bookingModalElement);
+        const bookingForm = document.getElementById('booking-form');
+        const bookingDate = document.getElementById('booking-date');
+        const bookingTutor = document.getElementById('booking-tutor');
+        const bookingCourse = document.getElementById('booking-course');
+        const bookingStart = document.getElementById('booking-start');
+        const bookingDuration = document.getElementById('booking-duration');
+        const bookingStatus = document.getElementById('booking-availability-status');
+        const bookingError = document.getElementById('booking-error');
+        const bookingSave = document.getElementById('booking-save');
+        const bookingFeedback = document.getElementById('booking-feedback');
+        const upcomingSessionsList = document.getElementById('upcoming-sessions-list');
+        const upcomingSessionsEmpty = document.getElementById('upcoming-sessions-empty');
+        const cancelSessionEndpoint = <?= json_encode(
+          SRC_PATH . '/cancel_session_submit.php',
+          JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ) ?>;
+        const csrfToken = <?= json_encode(
+          csrf_token(),
+          JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ) ?>;
+
+        function localDateString(date = new Date()) {
+          const year = date.getFullYear();
+          const month = String(date.getMonth() + 1).padStart(2, '0');
+          const day = String(date.getDate()).padStart(2, '0');
+          return year + '-' + month + '-' + day;
+        }
+
+        function minutesFromTime(value) {
+          const parts = value.slice(0, 5).split(':').map(Number);
+          return parts[0] * 60 + parts[1];
+        }
+
+        function showBookingFeedback(message, isError = false) {
+          bookingFeedback.textContent = message;
+          bookingFeedback.className = 'alert mb-2 ' + (isError ? 'alert-danger' : 'alert-success');
+          bookingFeedback.classList.remove('d-none');
+        }
+
+        function createCancelSessionForm(appointmentId) {
+          const form = document.createElement('form');
+          const csrfInput = document.createElement('input');
+          const appointmentInput = document.createElement('input');
+          const button = document.createElement('button');
+
+          form.action = cancelSessionEndpoint;
+          form.method = 'POST';
+          form.onsubmit = function() {
+            return window.confirm('Cancel this upcoming session?');
+          };
+          csrfInput.type = 'hidden';
+          csrfInput.name = 'csrf_token';
+          csrfInput.value = csrfToken;
+          appointmentInput.type = 'hidden';
+          appointmentInput.name = 'appointment_id';
+          appointmentInput.value = appointmentId;
+          button.type = 'submit';
+          button.className = 'btn btn-sm btn-outline-danger ms-2';
+          button.textContent = 'Cancel';
+          form.append(csrfInput, appointmentInput, button);
+          return form;
+        }
+
+        function renderUpcomingSessions() {
+          const visibleSessions = [...upcomingSessions]
+            .sort((first, second) => (
+              (first.date + ' ' + first.start_time).localeCompare(second.date + ' ' + second.start_time)
+            ))
+            .slice(0, 5);
+          upcomingSessionsList.replaceChildren();
+
+          visibleSessions.forEach((session) => {
+            const [year, month, day] = session.date.split('-').map(Number);
+            const sessionDate = new Date(year, month - 1, day);
+            const [hours, minutes] = session.start_time.slice(0, 5).split(':').map(Number);
+            const timeLabel = (hours % 12 || 12) + ':' +
+              String(minutes).padStart(2, '0') + (hours >= 12 ? ' PM' : ' AM');
+            const listItem = document.createElement('li');
+            const details = document.createElement('div');
+            const title = document.createElement('div');
+            const metadata = document.createElement('small');
+
+            listItem.className = 'list-group-item d-flex justify-content-between align-items-start px-0';
+            title.textContent = session.title;
+            metadata.className = 'text-muted';
+            metadata.textContent = sessionDate.toLocaleDateString(undefined, {
+              month: 'short',
+              day: 'numeric'
+            }) + ' · ' + timeLabel + ' · ' + session.participant;
+            details.append(title, metadata);
+            listItem.append(details);
+            listItem.append(createCancelSessionForm(session.appointment_id));
+            upcomingSessionsList.append(listItem);
+          });
+
+          upcomingSessionsEmpty.classList.toggle('d-none', visibleSessions.length > 0);
+          upcomingSessionsList.classList.toggle('d-none', visibleSessions.length === 0);
+        }
+
+        function updateBookingAvailabilityStatus() {
+          const selectedDate = bookingDate.value;
+          const selectedTutor = bookingTutor.value;
+          const selectedCourse = bookingCourse.value;
+          const startValue = bookingStart.value;
+          const duration = Number(bookingDuration.value);
+          bookingSave.disabled = true;
+
+          if (!selectedDate || !selectedTutor || !selectedCourse || !startValue || !duration) {
+            bookingStatus.textContent = 'Choose a tutor, course, start time, and session length.';
+            bookingStatus.className = 'alert alert-info';
+            return;
+          }
+
+          if (selectedDate < localDateString()) {
+            bookingStatus.textContent = 'Sessions must be scheduled for today or a future date.';
+            bookingStatus.className = 'alert alert-warning';
+            return;
+          }
+
+          const selectedDay = weekdays[new Date(selectedDate + 'T12:00:00').getDay()];
+          const startMinutes = minutesFromTime(startValue);
+          const endMinutes = startMinutes + duration;
+          const currentTime = new Date();
+          const currentMinutes = currentTime.getHours() * 60 + currentTime.getMinutes();
+          if (selectedDate === localDateString() && startMinutes <= currentMinutes) {
+            bookingStatus.textContent = 'Choose a start time later than now.';
+            bookingStatus.className = 'alert alert-warning';
+            return;
+          }
+          if (endMinutes >= 24 * 60) {
+            bookingStatus.textContent = 'The session must end before midnight.';
+            bookingStatus.className = 'alert alert-warning';
+            return;
+          }
+
+          const withinAvailability = availabilitySlots.some((slot) => (
+            String(slot.tutor_id) === selectedTutor
+            && slot.day_of_week === selectedDay
+            && minutesFromTime(slot.start_time) <= startMinutes
+            && minutesFromTime(slot.end_time) >= endMinutes
+          ));
+
+          if (!withinAvailability) {
+            bookingStatus.textContent = 'That start time and length do not fit within this tutor’s availability.';
+            bookingStatus.className = 'alert alert-warning';
+            return;
+          }
+
+          bookingStatus.textContent = 'This time fits the tutor’s availability. Existing session conflicts will also be checked when booking.';
+          bookingStatus.className = 'alert alert-success';
+          bookingSave.disabled = false;
+        }
+
+        function populateCourses() {
+          const courses = tutorCourses[bookingTutor.value] || [];
+          bookingCourse.replaceChildren(new Option('Choose a course', ''));
+
+          courses.forEach((course) => {
+            bookingCourse.add(new Option(course.label, course.id));
+          });
+          bookingCourse.disabled = courses.length === 0;
+          updateBookingAvailabilityStatus();
+        }
+
+        function populateTutors() {
+          const selectedDate = bookingDate.value;
+          const selectedDay = selectedDate
+            ? weekdays[new Date(selectedDate + 'T12:00:00').getDay()]
+            : '';
+          const tutorsForDay = new Map();
+
+          availabilitySlots.forEach((slot) => {
+            const tutorId = String(slot.tutor_id);
+            if (
+              slot.day_of_week === selectedDay
+              && Array.isArray(tutorCourses[tutorId])
+              && tutorCourses[tutorId].length > 0
+            ) {
+              tutorsForDay.set(
+                tutorId,
+                (slot.first_name + ' ' + slot.last_name).trim()
+              );
+            }
+          });
+
+          bookingTutor.replaceChildren(new Option(
+            tutorsForDay.size ? 'Choose a tutor' : 'No tutors with courses are available this day',
+            ''
+          ));
+          tutorsForDay.forEach((name, tutorId) => {
+            bookingTutor.add(new Option(name, tutorId));
+          });
+          bookingTutor.disabled = tutorsForDay.size === 0;
+          populateCourses();
+        }
+
+        function openBookingForm(date, tutorId = null) {
+          bookingForm.reset();
+          bookingDate.value = date;
+          bookingDate.min = localDateString();
+          bookingError.classList.add('d-none');
+          populateTutors();
+          if (tutorId !== null) {
+            bookingTutor.value = String(tutorId);
+            populateCourses();
+          }
+          bookingModal.show();
+        }
+
+        async function submitBooking() {
+          bookingError.classList.add('d-none');
+          bookingSave.disabled = true;
+
+          try {
+            const response = await fetch(bookingForm.getAttribute('action'), {
+              method: 'POST',
+              headers: { 'Accept': 'application/json' },
+              body: new FormData(bookingForm)
+            });
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+              throw new Error(result.message || 'Could not schedule the session.');
+            }
+
+            upcomingSessions.push({
+              appointment_id: result.appointment.id,
+              date: bookingDate.value,
+              start_time: bookingStart.value,
+              title: bookingCourse.options[bookingCourse.selectedIndex].text.replace(' - ', ' '),
+              participant: bookingTutor.options[bookingTutor.selectedIndex].text
+            });
+            renderUpcomingSessions();
+            bookingModal.hide();
+            showBookingFeedback(result.message);
+          } catch (error) {
+            bookingError.textContent = error instanceof Error
+              ? error.message
+              : 'Could not schedule the session. Please try again.';
+            bookingError.classList.remove('d-none');
+          } finally {
+            updateBookingAvailabilityStatus();
+          }
+        }
+
         const calendar = new FullCalendar.Calendar(calendarEl, {
           initialView: 'dayGridMonth',
           height: window.matchMedia('(min-width: 992px)').matches ? '100%' : 'auto',
           expandRows: true,
-          events: <?= json_encode(
-            $calendar_events,
-            JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
-          ) ?>
+          dateClick: function(info) {
+            openBookingForm(info.dateStr.slice(0, 10));
+          }
+        });
+        bookingTutor.addEventListener('change', populateCourses);
+        bookingDate.addEventListener('change', populateTutors);
+        bookingCourse.addEventListener('change', updateBookingAvailabilityStatus);
+        bookingStart.addEventListener('input', updateBookingAvailabilityStatus);
+        bookingDuration.addEventListener('change', updateBookingAvailabilityStatus);
+        bookingForm.addEventListener('submit', function(event) {
+          event.preventDefault();
+          submitBooking();
         });
         window.addEventListener('resize', function() {
           calendar.setOption(
@@ -228,25 +471,34 @@
             <div class="card h-100">
               <div class="card-body">
                 <h5 class="card-title"><i class="bi bi-clock-history me-2"></i>Upcoming Sessions</h5>
+                <?php include ROOT_SRC_PATH . '/error_rprt.php'; ?>
 
-                <?php if (empty($upcoming_sessions)): ?>
-                  <p class="text-muted">No sessions scheduled for this period.</p>
-                <?php else: ?>
-                  <ul class="list-group list-group-flush mb-3">
-                    <?php foreach ($upcoming_sessions as $session): ?>
-                      <li class="list-group-item d-flex justify-content-between align-items-start px-0">
-                        <div>
-                          <div><?= e($session['title']) ?></div>
-                          <small class="text-muted">
-                            <?= e(date('M j', strtotime($session['date']))) ?>
-                            &middot; <?= e(date('g:i A', strtotime($session['start_time']))) ?>
-                            &middot; <?= e($session['participant']) ?>
-                          </small>
-                        </div>
-                      </li>
-                    <?php endforeach; ?>
-                  </ul>
-                <?php endif; ?>
+                <p id="upcoming-sessions-empty"
+                   class="text-muted <?= empty($upcoming_sessions) ? '' : 'd-none' ?>">
+                  No sessions scheduled for this period.
+                </p>
+                <ul id="upcoming-sessions-list"
+                    class="list-group list-group-flush mb-3 <?= empty($upcoming_sessions) ? 'd-none' : '' ?>">
+                  <?php foreach ($upcoming_sessions as $session): ?>
+                    <li class="list-group-item d-flex justify-content-between align-items-start px-0">
+                      <div>
+                        <div><?= e($session['title']) ?></div>
+                        <small class="text-muted">
+                          <?= e(date('M j', strtotime($session['date']))) ?>
+                          &middot; <?= e(date('g:i A', strtotime($session['start_time']))) ?>
+                          &middot; <?= e($session['participant']) ?>
+                        </small>
+                      </div>
+                      <form action="<?= SRC_PATH ?>/cancel_session_submit.php" method="POST"
+                            onsubmit="return confirm('Cancel this upcoming session?');">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="appointment_id"
+                               value="<?= (int) $session['appointment_id'] ?>">
+                        <button type="submit" class="btn btn-sm btn-outline-danger ms-2">Cancel</button>
+                      </form>
+                    </li>
+                  <?php endforeach; ?>
+                </ul>
               </div>
             </div>
           </div>
@@ -258,13 +510,71 @@
               <div class="card-body">
                 <h5 class="card-title"><i class="bi bi-bar-chart me-2"></i>Schedule a New Session</h5>
                 <p class="card-text text-muted">
-                  Green events show recurring tutor availability; blue events are scheduled sessions.
+                  Click a date to schedule a session. Choose a tutor, course, start time, and length.
                 </p>
+                <div id="booking-feedback" class="alert mb-2 d-none" role="status"></div>
                 <div id="calendar"></div>
               </div>
             </div>
           </div>
 
+        </div>
+
+        <div class="modal fade" id="booking-modal" tabindex="-1"
+             aria-labelledby="booking-modal-title" aria-hidden="true">
+          <div class="modal-dialog">
+            <form class="modal-content" id="booking-form"
+                  action="<?= SRC_PATH ?>/book_session_submit.php" method="POST">
+              <div class="modal-header">
+                <h2 class="modal-title fs-5" id="booking-modal-title">Schedule a Session</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <?= csrf_field() ?>
+                <div class="mb-3">
+                  <label for="booking-date" class="form-label">Date</label>
+                  <input class="form-control" type="date" name="appointment_date"
+                         id="booking-date" required>
+                </div>
+                <div class="mb-3">
+                  <label for="booking-tutor" class="form-label">Tutor</label>
+                  <select class="form-select" name="tutor_id" id="booking-tutor" required disabled>
+                    <option value="">Choose a tutor</option>
+                  </select>
+                </div>
+                <div class="mb-3">
+                  <label for="booking-course" class="form-label">Course</label>
+                  <select class="form-select" name="course_id" id="booking-course" required disabled>
+                    <option value="">Choose a course</option>
+                  </select>
+                </div>
+                <div class="mb-3">
+                  <label for="booking-start" class="form-label">Start time</label>
+                  <input class="form-control" type="time" name="start_time"
+                         id="booking-start" required>
+                </div>
+                <div class="mb-3">
+                  <label for="booking-duration" class="form-label">Session length</label>
+                  <select class="form-select" name="duration_minutes" id="booking-duration" required>
+                    <option value="">Choose a length</option>
+                    <option value="30">30 minutes</option>
+                    <option value="60">60 minutes</option>
+                    <option value="90">90 minutes</option>
+                  </select>
+                </div>
+                <div id="booking-availability-status" class="alert alert-info" role="status">
+                  Choose a tutor, course, start time, and session length.
+                </div>
+                <div id="booking-error" class="alert alert-danger d-none" role="alert"></div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="booking-save" disabled>
+                  Schedule session
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       </main>
     </div>

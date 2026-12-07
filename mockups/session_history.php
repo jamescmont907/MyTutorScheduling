@@ -34,8 +34,6 @@
      JOIN Users student ON student.user_id = a.student_id
      JOIN Contacts student_contact ON student_contact.contact_id = student.contact_id
      WHERE (a.student_id = ? OR a.tutor_id = ?)
-       AND (TIMESTAMP(a.appointment_date, a.end_time) < CURRENT_TIMESTAMP
-            OR a.status IN ('completed', 'canceled'))
      ORDER BY a.appointment_date DESC, a.start_time DESC");
   $stmt->bind_param("ii", $user_id, $user_id);
   $stmt->execute();
@@ -67,12 +65,12 @@
       <!-- main -->
       <main id="main-content" tabindex="-1" role="main" class="flex-grow-1 p-4">
         <h1>Session History</h1>
-        <p>View your past tutoring sessions</p>
+        <p>View all past and upcoming tutoring sessions you have participated in</p>
 
         <div class="card">
           <div class="card-body">
             <?php if (empty($sessions)): ?>
-              <p class="text-muted mb-0">No past tutoring sessions were found for your account.</p>
+              <p class="text-muted mb-0">No tutoring sessions were found for your account.</p>
             <?php else: ?>
               <div class="table-responsive">
                 <table class="table align-middle mb-0">

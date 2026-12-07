@@ -3,9 +3,9 @@
  * Sidebar Navigation Include File
  *
  * Set $active_page before including this file to highlight the current page.
- * Valid values: 'dashboard', 'accounts', 'transactions', 'reports', 'settings'
+ * Valid values: 'dashboard', 'applications', 'courses', 'search', 'history', 'application', 'availability', 'tutorsessions', 'settings'
  * 
- * @author    James Montgomery
+ * @author    Owen Jaekle
  * @copyright 2026 
  * 
  * @version   2.0
