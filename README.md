@@ -62,7 +62,7 @@ You should see "The database tables were successfully created" and "...successfu
 3. Do the same with `src/db/seeds.sql`.
    Order matters: `start.php` first, then `schema.sql`, `seeds.sql'. Running `start.php` again deletes every table, so re-import the other tables and this migration afterward.
 
-Tutor applicants can upload PDF documents up to 10 MB. Administrators can review them at `/mockups/application_review.php`. Files are stored outside `htdocs` in `C:\xampp\private_uploads\tutor_applications`; Apache must have permission to write there.
+Tutor applicants can upload PDF documents. Files are stored outside `htdocs` in `C:\xampp\private_uploads\tutor_applications`; Apache must have permission to write there.
 
 ### 5. Log in
 
