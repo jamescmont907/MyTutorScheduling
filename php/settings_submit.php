@@ -1,11 +1,10 @@
 <?php
 //======================================================================
-// Settings form handler (dashboards/user/settings.php)
-// Updates the logged-in user's name, email and phone in Contacts.
+// Settings form handler (dashboards/student/settings.php)
+// Updates the logged-in student's name, email and phone in Contacts.
 //======================================================================
 
-include_once (realpath(dirname(__FILE__).'/user_page.php'));
-
+include_once (realpath(dirname(__FILE__).'/student_page.php'));
 $back = USER_URL . '/settings.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -19,9 +18,8 @@ if (!csrf_check()) {
 $first = trim($_POST['first_name'] ?? '');
 $last  = trim($_POST['last_name'] ?? '');
 $email = trim($_POST['email'] ?? '');
-$phone = trim($_POST['phone'] ?? '');
 
-foreach (['First name' => $first, 'Last name' => $last, 'Phone' => $phone] as $label => $value) {
+foreach (['First name' => $first, 'Last name' => $last] as $label => $value) {
   if ($value === '' || strlen($value) > 255) {
     redirect_with($back, 'error', $label . ' is required (255 characters max).');
   }
@@ -34,9 +32,9 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255) {
 $stmt = $db_connection->prepare(
   "UPDATE Contacts c
    JOIN Users u ON u.contact_id = c.contact_id
-   SET c.first_name = ?, c.last_name = ?, c.email = ?, c.phone = ?
+   SET c.first_name = ?, c.last_name = ?, c.email = ?
    WHERE u.user_id = ?");
-$stmt->bind_param("ssssi", $first, $last, $email, $phone, $user_id);
+$stmt->bind_param("sssi", $first, $last, $email, $user_id);
 $stmt->execute();
 $stmt->close();
 

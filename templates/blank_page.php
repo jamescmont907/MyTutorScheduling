@@ -1,10 +1,10 @@
 <?php
 /**
- * Template Page
+ * Blank Template Page for us tto use 
  *
- * @author    Joshua Connor <connorj4@southernct.edu>
+ * @author    James Montgomery
  * @copyright 2026 
- * @date      2026-02-24
+ * 
  * @version   1.0
  *
  * Copy this file into pages/ (or a dashboards/ folder) to start a new page.

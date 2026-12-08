@@ -1,8 +1,9 @@
 <?php
 /**
- * Dashboard Page
+ * Student Dashboard Page
  *
  * @author    James Montgomery
+ * @updated   Owen Jaekle
  * @copyright 2026
  * @version   2.0
  */
@@ -18,284 +19,673 @@
     header("location: " . BASE_URL . "/index.php");
     exit();
   }
+  if ((int) ($_SESSION['user_role'] ?? 0) !== 2) {
+    header("location: " . BASE_URL . "/index.php");
+    exit();
+  }
   include_once (ROOT_SRC_PATH . '/config.php');
-  $user_id = $_SESSION['user_id'];
+  include_once (ROOT_SRC_PATH . '/helper_functions.php');
+  $user_id = (int) $_SESSION['user_id'];
 
-  $stmt = $db_connection->prepare(
-    "SELECT DISTINCT DATE_FORMAT(t.transaction_date, '%Y-%m') AS ym
-    FROM Transactions t
-    JOIN Accounts a ON a.account_id = t.account_id
-    WHERE a.user_id = ?
-    ORDER BY ym DESC");
-  $stmt->bind_param("i", $user_id);
-  $stmt->execute();
-  $months = array_column($stmt->get_result()->fetch_all(MYSQLI_ASSOC), 'ym');
-  $stmt->close();
-
-  $this_month = date('Y-m');
-  $month = $_GET['month'] ?? '';
-  if ($month !== 'all' && !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
-  
-    $month = in_array($this_month, $months) || empty($months) ? $this_month : $months[0];
-  }
-  $all_time = ($month === 'all');
-
-  $period_label = $all_time ? 'All Time' : date('F Y', strtotime($month . '-01'));
-
-  if (!in_array($this_month, $months)) {
-    array_unshift($months, $this_month);
+  function e($value): string {
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
   }
 
-  $stmt = $db_connection->prepare(
-    "SELECT
-        COALESCE(SUM(CASE WHEN t.type_id = 1 THEN t.amount END), 0) AS income,
-        COALESCE(SUM(CASE WHEN t.type_id = 2 THEN t.amount END), 0) AS expenses
-    FROM Transactions t
-    JOIN Accounts a ON a.account_id = t.account_id
-    WHERE a.user_id = ?
-      AND (? = 'all' OR DATE_FORMAT(t.transaction_date, '%Y-%m') = ?)");
-  $stmt->bind_param("iss", $user_id, $month, $month);
+  $availability_sql = "SELECT a.day_of_week, a.start_time, a.end_time,
+                              a.user_id AS tutor_id,
+                              c.first_name, c.last_name
+                       FROM Tutor_Availability a
+                       JOIN Users u ON u.user_id = a.user_id
+                       JOIN Contacts c ON c.contact_id = u.contact_id
+                       WHERE u.role_id = 3";
+  $availability_sql .= " ORDER BY c.last_name, c.first_name, a.day_of_week, a.start_time";
+
+  $stmt = $db_connection->prepare($availability_sql);
   $stmt->execute();
-  $totals = $stmt->get_result()->fetch_assoc();
+  $availability = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
   $stmt->close();
-  $income   = (float)$totals['income'];
-  $expenses = (float)$totals['expenses'];
-  $balance  = $income - $expenses;
 
-
-
-
-
-  ///////////////////////////////////////////////////////////
+  $tutor_courses = [];
   $stmt = $db_connection->prepare(
-    "SELECT c.category_id, c.category_name, SUM(t.amount) AS spent
-    FROM Transactions t
-    JOIN Accounts a ON a.account_id = t.account_id
-    JOIN Categories c ON c.category_id = t.category_id
-    WHERE a.user_id = ? AND t.type_id = 2
-      AND (? = 'all' OR DATE_FORMAT(t.transaction_date, '%Y-%m') = ?)
-    GROUP BY c.category_id, c.category_name
-    ORDER BY spent DESC");
-  $stmt->bind_param("iss", $user_id, $month, $month);
+    "SELECT tc.user_id AS tutor_id, c.course_id, c.course_code, c.course_name
+     FROM Tutor_Courses tc
+     JOIN Courses c ON c.course_id = tc.course_id
+     JOIN Users u ON u.user_id = tc.user_id
+     WHERE u.role_id = 3
+     ORDER BY c.course_code, c.course_name");
   $stmt->execute();
-  $spending = [];
-  foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
-    $spending[$row['category_id']] = [
-      'name'  => $row['category_name'],
-      'spent' => (float)$row['spent'],
-      'limit' => null,
+  foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $course) {
+    $tutor_id = (string) $course['tutor_id'];
+    $tutor_courses[$tutor_id][] = [
+      'id' => (int) $course['course_id'],
+      'label' => trim($course['course_code'] . ' - ' . $course['course_name']),
     ];
   }
   $stmt->close();
 
-  $budget_total = 0;
-  $budget_spent = 0;
-  $has_budgets = false;
-  if (!$all_time) {
-    $budget_month = $month . '-01';
-    $stmt = $db_connection->prepare(
-      "SELECT b.category_id, c.category_name, b.amount_limit
-      FROM Budgets b
-      JOIN Categories c ON c.category_id = b.category_id
-      WHERE b.user_id = ? AND b.budget_month = ?");
-    $stmt->bind_param("is", $user_id, $budget_month);
-    $stmt->execute();
-    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
-      $id = $row['category_id'];
-      if (!isset($spending[$id])) {
-        $spending[$id] = ['name' => $row['category_name'], 'spent' => 0.0, 'limit' => null];
-      }
-      $spending[$id]['limit'] = (float)$row['amount_limit'];
-      $budget_total += (float)$row['amount_limit'];
-      $budget_spent += $spending[$id]['spent'];
-      $has_budgets = true;
-    }
-    $stmt->close();
-  }
-  $left_to_spend = $budget_total - $budget_spent;
-
-  $bar_max = 0;
-  foreach ($spending as $s) {
-    $bar_max = max($bar_max, $s['spent'], $s['limit'] ?? 0);
-  }
-
   $stmt = $db_connection->prepare(
-    "SELECT t.transaction_date, t.description, t.amount, t.type_id, c.category_name
-    FROM Transactions t
-    JOIN Accounts a ON a.account_id = t.account_id
-    JOIN Categories c ON c.category_id = t.category_id
-    WHERE a.user_id = ?
-      AND (? = 'all' OR DATE_FORMAT(t.transaction_date, '%Y-%m') = ?)
-    ORDER BY t.transaction_date DESC, t.transaction_id DESC
-    LIMIT 5");
-  $stmt->bind_param("iss", $user_id, $month, $month);
+    "SELECT a.appointment_id, a.tutor_id, a.appointment_date, a.start_time, a.status,
+            c.course_code, c.course_name,
+            tutor_contact.first_name AS tutor_first_name,
+            tutor_contact.last_name AS tutor_last_name,
+            student_contact.first_name AS student_first_name,
+            student_contact.last_name AS student_last_name
+     FROM Appointments a
+     JOIN Courses c ON c.course_id = a.course_id
+     JOIN Users tutor ON tutor.user_id = a.tutor_id
+     JOIN Contacts tutor_contact ON tutor_contact.contact_id = tutor.contact_id
+     JOIN Users student ON student.user_id = a.student_id
+     JOIN Contacts student_contact ON student_contact.contact_id = student.contact_id
+     WHERE (a.tutor_id = ? OR a.student_id = ?)
+       AND a.status <> 'canceled'
+     ORDER BY a.appointment_date, a.start_time");
+  $stmt->bind_param("ii", $user_id, $user_id);
   $stmt->execute();
-  $recent = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+  $appointments = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
   $stmt->close();
 
+  $upcoming_sessions = [];
+  foreach ($appointments as $appointment) {
+    $is_tutor = (int) $appointment['tutor_id'] === $user_id;
+    $start_timestamp = strtotime($appointment['appointment_date'] . ' ' . $appointment['start_time']);
+    $participant = $is_tutor
+      ? $appointment['student_first_name'] . ' ' . $appointment['student_last_name']
+      : $appointment['tutor_first_name'] . ' ' . $appointment['tutor_last_name'];
+    $course = trim($appointment['course_code'] . ' ' . $appointment['course_name']);
 
-  function money($amount) {
-    return ($amount < 0 ? '-' : '') . '$' . number_format(abs($amount), 2);
+    if ($appointment['status'] === 'scheduled'
+        && $start_timestamp >= time()
+        && count($upcoming_sessions) < 5) {
+      $upcoming_sessions[] = [
+        'appointment_id' => (int) $appointment['appointment_id'],
+        'date' => $appointment['appointment_date'],
+        'start_time' => $appointment['start_time'],
+        'title' => $course,
+        'participant' => trim($participant),
+      ];
+    }
   }
 
-  /* safely print values into the HTML */
-  function e($value) {
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
-  }
 ?>
 <!doctype html>
 <html lang="en">
   <head>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.10.1/main.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@5.10.1/main.min.css">
+    <script>
+      document.addEventListener('DOMContentLoaded', function() {
+        const calendarEl = document.getElementById('calendar');
+        const availabilitySlots = <?= json_encode(
+          $availability,
+          JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ) ?>;
+        const tutorCourses = <?= json_encode(
+          $tutor_courses,
+          JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ) ?>;
+        const upcomingSessions = <?= json_encode(
+          $upcoming_sessions,
+          JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ) ?>;
+        const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const bookingModalElement = document.getElementById('booking-modal');
+        const bookingModal = new bootstrap.Modal(bookingModalElement);
+        const bookingForm = document.getElementById('booking-form');
+        const bookingDate = document.getElementById('booking-date');
+        const bookingTutor = document.getElementById('booking-tutor');
+        const bookingCourse = document.getElementById('booking-course');
+        const bookingStart = document.getElementById('booking-start');
+        const bookingDuration = document.getElementById('booking-duration');
+        const bookingStatus = document.getElementById('booking-availability-status');
+        const bookingOpenTimes = document.getElementById('booking-open-times');
+        const bookingError = document.getElementById('booking-error');
+        const bookingSave = document.getElementById('booking-save');
+        const bookingFeedback = document.getElementById('booking-feedback');
+        const upcomingSessionsList = document.getElementById('upcoming-sessions-list');
+        const upcomingSessionsEmpty = document.getElementById('upcoming-sessions-empty');
+        const cancelSessionEndpoint = <?= json_encode(
+          SRC_PATH . '/cancel_session_submit.php',
+          JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ) ?>;
+        const tutorOpenTimesEndpoint = <?= json_encode(
+          SRC_PATH . '/tutor_open_times.php',
+          JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ) ?>;
+        const csrfToken = <?= json_encode(
+          csrf_token(),
+          JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ) ?>;
+        let selectedTutorOpenTimes = null;
+        let openTimesError = null;
+        let openTimesRequestId = 0;
+
+        function localDateString(date = new Date()) {
+          const year = date.getFullYear();
+          const month = String(date.getMonth() + 1).padStart(2, '0');
+          const day = String(date.getDate()).padStart(2, '0');
+          return year + '-' + month + '-' + day;
+        }
+
+        function minutesFromTime(value) {
+          const parts = value.slice(0, 5).split(':').map(Number);
+          return parts[0] * 60 + parts[1];
+        }
+
+        function formatTime(value) {
+          const minutes = minutesFromTime(value);
+          const hours = Math.floor(minutes / 60);
+          return (hours % 12 || 12) + ':' +
+            String(minutes % 60).padStart(2, '0') + (hours >= 12 ? ' PM' : ' AM');
+        }
+
+        async function loadTutorOpenTimes() {
+          const requestId = ++openTimesRequestId;
+          const selectedDate = bookingDate.value;
+          const selectedTutor = bookingTutor.value;
+          selectedTutorOpenTimes = null;
+          openTimesError = null;
+
+          if (!selectedDate || !selectedTutor) {
+            bookingOpenTimes.textContent = 'Select a date and tutor to see open times.';
+            updateBookingAvailabilityStatus();
+            return;
+          }
+
+          if (selectedDate < localDateString()) {
+            bookingOpenTimes.textContent = 'Choose today or a future date to see open times.';
+            updateBookingAvailabilityStatus();
+            return;
+          }
+
+          bookingOpenTimes.textContent = 'Loading open times...';
+          updateBookingAvailabilityStatus();
+
+          try {
+            const query = new URLSearchParams({ date: selectedDate, tutor_id: selectedTutor });
+            const response = await fetch(tutorOpenTimesEndpoint + '?' + query.toString(), {
+              headers: { 'Accept': 'application/json' }
+            });
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+              throw new Error(result.message || 'Could not load tutor availability.');
+            }
+            if (requestId !== openTimesRequestId) {
+              return;
+            }
+
+            selectedTutorOpenTimes = result.open_times;
+            bookingOpenTimes.replaceChildren();
+            if (selectedTutorOpenTimes.length === 0) {
+              bookingOpenTimes.textContent = 'No times are open for you and this tutor on this date.';
+            } else {
+              const label = document.createElement('div');
+              const list = document.createElement('ul');
+              label.className = 'fw-semibold mb-1';
+              label.textContent = 'Times you can book on this date:';
+              list.className = 'mb-0 ps-3';
+              selectedTutorOpenTimes.forEach((window) => {
+                const item = document.createElement('li');
+                item.textContent = formatTime(window.start) + ' – ' + formatTime(window.end);
+                list.append(item);
+              });
+              bookingOpenTimes.append(label, list);
+            }
+            updateBookingAvailabilityStatus();
+          } catch (error) {
+            if (requestId !== openTimesRequestId) {
+              return;
+            }
+            selectedTutorOpenTimes = null;
+            openTimesError = error instanceof Error
+              ? error.message
+              : 'Could not load tutor availability. Please try again.';
+            bookingOpenTimes.textContent = openTimesError;
+            updateBookingAvailabilityStatus();
+          }
+        }
+
+        function showBookingFeedback(message, isError = false) {
+          bookingFeedback.textContent = message;
+          bookingFeedback.className = 'alert mb-2 ' + (isError ? 'alert-danger' : 'alert-success');
+          bookingFeedback.classList.remove('d-none');
+        }
+
+        function createCancelSessionForm(appointmentId) {
+          const form = document.createElement('form');
+          const csrfInput = document.createElement('input');
+          const appointmentInput = document.createElement('input');
+          const button = document.createElement('button');
+
+          form.action = cancelSessionEndpoint;
+          form.method = 'POST';
+          form.onsubmit = function() {
+            return window.confirm('Cancel this upcoming session?');
+          };
+          csrfInput.type = 'hidden';
+          csrfInput.name = 'csrf_token';
+          csrfInput.value = csrfToken;
+          appointmentInput.type = 'hidden';
+          appointmentInput.name = 'appointment_id';
+          appointmentInput.value = appointmentId;
+          button.type = 'submit';
+          button.className = 'btn btn-sm btn-outline-danger ms-2';
+          button.textContent = 'Cancel';
+          form.append(csrfInput, appointmentInput, button);
+          return form;
+        }
+
+        function renderUpcomingSessions() {
+          const visibleSessions = [...upcomingSessions]
+            .sort((first, second) => (
+              (first.date + ' ' + first.start_time).localeCompare(second.date + ' ' + second.start_time)
+            ))
+            .slice(0, 5);
+          upcomingSessionsList.replaceChildren();
+
+          visibleSessions.forEach((session) => {
+            const [year, month, day] = session.date.split('-').map(Number);
+            const sessionDate = new Date(year, month - 1, day);
+            const [hours, minutes] = session.start_time.slice(0, 5).split(':').map(Number);
+            const timeLabel = (hours % 12 || 12) + ':' +
+              String(minutes).padStart(2, '0') + (hours >= 12 ? ' PM' : ' AM');
+            const listItem = document.createElement('li');
+            const details = document.createElement('div');
+            const title = document.createElement('div');
+            const metadata = document.createElement('small');
+
+            listItem.className = 'list-group-item d-flex justify-content-between align-items-start px-0';
+            title.textContent = session.title;
+            metadata.className = 'text-muted';
+            metadata.textContent = sessionDate.toLocaleDateString(undefined, {
+              month: 'short',
+              day: 'numeric'
+            }) + ' · ' + timeLabel + ' · ' + session.participant;
+            details.append(title, metadata);
+            listItem.append(details);
+            listItem.append(createCancelSessionForm(session.appointment_id));
+            upcomingSessionsList.append(listItem);
+          });
+
+          upcomingSessionsEmpty.classList.toggle('d-none', visibleSessions.length > 0);
+          upcomingSessionsList.classList.toggle('d-none', visibleSessions.length === 0);
+        }
+
+        function updateBookingAvailabilityStatus() {
+          const selectedDate = bookingDate.value;
+          const selectedTutor = bookingTutor.value;
+          const selectedCourse = bookingCourse.value;
+          const startValue = bookingStart.value;
+          const duration = Number(bookingDuration.value);
+          bookingSave.disabled = true;
+
+          if (selectedDate && selectedDate < localDateString()) {
+            bookingStatus.textContent = 'Sessions must be scheduled for today or a future date.';
+            bookingStatus.className = 'alert alert-warning';
+            return;
+          }
+
+          if (!selectedDate || !selectedTutor || !selectedCourse) {
+            bookingStatus.textContent = 'Choose a tutor, course, start time, and session length.';
+            bookingStatus.className = 'alert alert-info';
+            return;
+          }
+
+          if (openTimesError !== null) {
+            bookingStatus.textContent = openTimesError;
+            bookingStatus.className = 'alert alert-warning';
+            return;
+          }
+
+          if (selectedTutorOpenTimes === null) {
+            bookingStatus.textContent = 'Checking this tutor’s open times...';
+            bookingStatus.className = 'alert alert-info';
+            return;
+          }
+
+          if (selectedTutorOpenTimes.length === 0) {
+            bookingStatus.textContent = 'No times are open for you and this tutor on the selected date.';
+            bookingStatus.className = 'alert alert-warning';
+            return;
+          }
+
+          if (!startValue || !duration) {
+            bookingStatus.textContent = 'Choose a start time and session length. Open times are listed above.';
+            bookingStatus.className = 'alert alert-info';
+            return;
+          }
+
+          const startMinutes = minutesFromTime(startValue);
+          const endMinutes = startMinutes + duration;
+          const currentTime = new Date();
+          const currentMinutes = currentTime.getHours() * 60 + currentTime.getMinutes();
+          if (selectedDate === localDateString() && startMinutes <= currentMinutes) {
+            bookingStatus.textContent = 'Choose a start time later than now.';
+            bookingStatus.className = 'alert alert-warning';
+            return;
+          }
+          if (endMinutes >= 24 * 60) {
+            bookingStatus.textContent = 'The session must end before midnight.';
+            bookingStatus.className = 'alert alert-warning';
+            return;
+          }
+
+          const withinAvailability = selectedTutorOpenTimes.some((window) => (
+            minutesFromTime(window.start) <= startMinutes
+            && minutesFromTime(window.end) >= endMinutes
+          ));
+
+          if (!withinAvailability) {
+            bookingStatus.textContent = 'That time is not open for you and this tutor. Choose one of the times listed above.';
+            bookingStatus.className = 'alert alert-warning';
+            return;
+          }
+
+          bookingStatus.textContent = 'This time is open for you and the selected tutor. It will be checked again when booking.';
+          bookingStatus.className = 'alert alert-success';
+          bookingSave.disabled = false;
+        }
+
+        function populateCourses() {
+          const courses = tutorCourses[bookingTutor.value] || [];
+          bookingCourse.replaceChildren(new Option('Choose a course', ''));
+
+          courses.forEach((course) => {
+            bookingCourse.add(new Option(course.label, course.id));
+          });
+          bookingCourse.disabled = courses.length === 0;
+          updateBookingAvailabilityStatus();
+        }
+
+        function populateTutors() {
+          const selectedDate = bookingDate.value;
+          const selectedDay = selectedDate
+            ? weekdays[new Date(selectedDate + 'T12:00:00').getDay()]
+            : '';
+          const tutorsForDay = new Map();
+
+          availabilitySlots.forEach((slot) => {
+            const tutorId = String(slot.tutor_id);
+            if (
+              slot.day_of_week === selectedDay
+              && Array.isArray(tutorCourses[tutorId])
+              && tutorCourses[tutorId].length > 0
+            ) {
+              tutorsForDay.set(
+                tutorId,
+                (slot.first_name + ' ' + slot.last_name).trim()
+              );
+            }
+          });
+
+          bookingTutor.replaceChildren(new Option(
+            tutorsForDay.size ? 'Choose a tutor' : 'No tutors with courses are available this day',
+            ''
+          ));
+          tutorsForDay.forEach((name, tutorId) => {
+            bookingTutor.add(new Option(name, tutorId));
+          });
+          bookingTutor.disabled = tutorsForDay.size === 0;
+          populateCourses();
+          loadTutorOpenTimes();
+        }
+
+        function openBookingForm(date, tutorId = null) {
+          bookingForm.reset();
+          bookingDate.value = date;
+          bookingDate.min = localDateString();
+          bookingError.classList.add('d-none');
+          populateTutors();
+          if (tutorId !== null) {
+            bookingTutor.value = String(tutorId);
+            populateCourses();
+            loadTutorOpenTimes();
+          }
+          bookingModal.show();
+        }
+
+        async function submitBooking() {
+          bookingError.classList.add('d-none');
+          bookingSave.disabled = true;
+
+          try {
+            const response = await fetch(bookingForm.getAttribute('action'), {
+              method: 'POST',
+              headers: { 'Accept': 'application/json' },
+              body: new FormData(bookingForm)
+            });
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+              throw new Error(result.message || 'Could not schedule the session.');
+            }
+
+            upcomingSessions.push({
+              appointment_id: result.appointment.id,
+              date: bookingDate.value,
+              start_time: bookingStart.value,
+              title: bookingCourse.options[bookingCourse.selectedIndex].text.replace(' - ', ' '),
+              participant: bookingTutor.options[bookingTutor.selectedIndex].text
+            });
+            renderUpcomingSessions();
+            bookingModal.hide();
+            showBookingFeedback(result.message);
+          } catch (error) {
+            bookingError.textContent = error instanceof Error
+              ? error.message
+              : 'Could not schedule the session. Please try again.';
+            bookingError.classList.remove('d-none');
+          } finally {
+            updateBookingAvailabilityStatus();
+          }
+        }
+
+        const calendar = new FullCalendar.Calendar(calendarEl, {
+          initialView: 'dayGridMonth',
+          height: window.matchMedia('(min-width: 992px)').matches ? '100%' : 'auto',
+          expandRows: true,
+          dateClick: function(info) {
+            openBookingForm(info.dateStr.slice(0, 10));
+          }
+        });
+        bookingTutor.addEventListener('change', function() {
+          populateCourses();
+          loadTutorOpenTimes();
+        });
+        bookingDate.addEventListener('change', populateTutors);
+        bookingCourse.addEventListener('change', updateBookingAvailabilityStatus);
+        bookingStart.addEventListener('input', updateBookingAvailabilityStatus);
+        bookingDuration.addEventListener('change', updateBookingAvailabilityStatus);
+        bookingForm.addEventListener('submit', function(event) {
+          event.preventDefault();
+          submitBooking();
+        });
+        window.addEventListener('resize', function() {
+          calendar.setOption(
+            'height',
+            window.matchMedia('(min-width: 992px)').matches ? '100%' : 'auto'
+          );
+        });
+        calendar.render();
+      });
+    </script>
+
+
+
+
+
 
     <?php include_once TEMPLATE_PATH . "/head.php"; ?>
+    <style>
+      @media (min-width: 992px) {
+        .dashboard-layout {
+          height: calc(100vh - 124px);
+          height: calc(100dvh - 124px);
+          min-height: 0;
+          overflow: hidden;
+        }
+        .dashboard-layout .sidebar {
+          height: 100%;
+          min-height: 0;
+        }
+        .dashboard-main {
+          display: flex;
+          flex-direction: column;
+          min-height: 0;
+          overflow: hidden;
+        }
+        .dashboard-panels {
+          flex: 1 1 0;
+          min-height: 0;
+        }
+        .dashboard-panels > [class*="col-"] {
+          height: 100%;
+          min-height: 0;
+        }
+        .dashboard-calendar-card {
+          height: 100%;
+          overflow: hidden;
+        }
+        .dashboard-calendar-card .card-body {
+          display: flex;
+          flex-direction: column;
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow: hidden;
+        }
+        .dashboard-calendar-card #calendar {
+          flex: 1 1 0;
+          min-height: 0;
+          width: 100%;
+        }
+      }
+    </style>
   </head>
-  <body class="h-100">
+  <body class="dashboard-page">
     <?php include_once TEMPLATE_PATH . "/header.php"; ?>
 
     <?php $active_page = 'dashboard'; ?>
-    <div class="d-flex min-vh-100 m-0">
+    <div class="dashboard-layout d-flex m-0">
       <?php include_once TEMPLATE_PATH . "/sidebar.php"; ?>
-      <main id="main-content" tabindex="-1" role="main" class="flex-grow-1 p-4">
-        <h1>Simple Finance Dashboard</h1>
-        <p>Welcome to Simple Finance<?= !empty($_SESSION['user_first']) ? ', ' . e($_SESSION['user_first']) : '' ?></p>
+      <main id="main-content" tabindex="-1" role="main" class="dashboard-main flex-grow-1 p-4">
+        <h1>MyTutor Dashboard</h1>
+        <p>Welcome to MyTutor Scheduling<?= !empty($_SESSION['user_first']) ? ', ' . e($_SESSION['user_first']) : '' ?></p>
 
-        <div class="dropdown">
-          <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-            <i class="bi bi-calendar3 me-1"></i><?= e($period_label) ?>
-          </button>
-          <ul class="dropdown-menu">
-            <li>
-              <a class="dropdown-item <?= $all_time ? 'active' : '' ?>" href="?month=all">All Time</a>
-            </li>
-            <li><hr class="dropdown-divider"></li>
-            <?php foreach ($months as $m): ?>
-              <li>
-                <a class="dropdown-item <?= ($month === $m) ? 'active' : '' ?>" href="?month=<?= e($m) ?>">
-                  <?= e(date('F Y', strtotime($m . '-01'))) ?><?= ($m === $this_month) ? ' (this month)' : '' ?>
-                </a>
-              </li>
-            <?php endforeach; ?>
-          </ul>
-        </div>
+        <!-- Main dashboard elements -->
 
-  
-                <!-- Budget Overview -->
-        <div class="row g-4 mt-2">
-          <div class="col-md-6 col-xl-3">
-            <div class="card h-100">
-              <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-arrow-down-circle me-2"></i>Income</h5>
-                <p class="card-text fs-4 fw-bold text-success"><?= money($income) ?></p>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6 col-xl-3">
-            <div class="card h-100">
-              <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-cart me-2"></i>Spent</h5>
-                <p class="card-text fs-4 fw-bold text-danger"><?= money($expenses) ?></p>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6 col-xl-3">
-            <div class="card h-100">
-              <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-wallet2 me-2"></i>Balance</h5>
-                <p class="card-text fs-4 fw-bold <?= $balance < 0 ? 'text-danger' : 'text-primary' ?>"><?= money($balance) ?></p>
-                <p class="card-text small text-muted">income minus spent</p>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6 col-xl-3">
-            <div class="card h-100">
-              <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-cash-stack me-2"></i>Left to Spend</h5>
-                <?php if ($has_budgets): ?>
-                  <p class="card-text fs-4 fw-bold <?= $left_to_spend < 0 ? 'text-danger' : 'text-primary' ?>"><?= money($left_to_spend) ?></p>
-                  <p class="card-text small text-muted">of <?= money($budget_total) ?> budgeted</p>
-                <?php else: ?>
-                  <p class="card-text fs-4 fw-bold text-muted">&mdash;</p>
-                  <p class="card-text small text-muted"><?= $all_time ? 'pick a month to see budgets' : 'no budgets set this month' ?></p>
-                <?php endif; ?>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="row g-4 mt-1">
+        <div class="row g-4 mt-1 dashboard-panels">
    
-          <div class="col-lg-7">
-            <div class="card h-100">
-              <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-bar-chart me-2"></i>Spending by Category</h5>
-                <p class="card-text text-muted"><?= e($period_label) ?></p>
-
-                <?php if (empty($spending)): ?>
-                  <p class="text-muted mb-0">No spending recorded for this period.</p>
-                <?php endif; ?>
-
-                <?php foreach ($spending as $s): ?>
-                  <?php
-                    $over = ($s['limit'] !== null && $s['spent'] > $s['limit']);
-                    $pct = $bar_max > 0 ? round($s['spent'] / $bar_max * 100) : 0;
-                  ?>
-                  <div class="mb-3">
-                    <div class="d-flex justify-content-between">
-                      <span><?= e($s['name']) ?></span>
-                      <span class="fw-bold <?= $over ? 'text-danger' : '' ?>">
-                        <?= money($s['spent']) ?>
-                        <?php if ($s['limit'] !== null): ?>
-                          <span class="fw-normal text-muted">/ <?= money($s['limit']) ?></span>
-                        <?php endif; ?>
-                      </span>
-                    </div>
-                    <div class="progress" style="height: 8px;" role="progressbar"
-                         aria-label="<?= e($s['name']) ?> spending" aria-valuenow="<?= $pct ?>" aria-valuemin="0" aria-valuemax="100">
-                      <div class="progress-bar <?= $over ? 'bg-danger' : '' ?>" style="width: <?= $pct ?>%"></div>
-                    </div>
-                    <?php if ($over): ?>
-                      <small class="text-danger">Over budget by <?= money($s['spent'] - $s['limit']) ?></small>
-                    <?php elseif ($s['limit'] !== null): ?>
-                      <small class="text-muted"><?= money($s['limit'] - $s['spent']) ?> left of budget</small>
-                    <?php endif; ?>
-                  </div>
-                <?php endforeach; ?>
-              </div>
-            </div>
-          </div>
-
-          <!-- Recent transactions -->
+          <!-- Upcoming Sessions -->
           <div class="col-lg-5">
             <div class="card h-100">
               <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-clock-history me-2"></i>Recent Transactions</h5>
-                <p class="card-text text-muted"><?= e($period_label) ?></p>
+                <h5 class="card-title"><i class="bi bi-clock-history me-2"></i>Upcoming Sessions</h5>
+                <?php include ROOT_SRC_PATH . '/error_rprt.php'; ?>
 
-                <?php if (empty($recent)): ?>
-                  <p class="text-muted">No transactions for this period.</p>
-                <?php else: ?>
-                  <ul class="list-group list-group-flush mb-3">
-                    <?php foreach ($recent as $t): ?>
-                      <li class="list-group-item d-flex justify-content-between align-items-start px-0">
-                        <div>
-                          <div><?= e($t['description']) ?></div>
-                          <small class="text-muted"><?= e(date('M j', strtotime($t['transaction_date']))) ?> &middot; <?= e($t['category_name']) ?></small>
-                        </div>
-                        <?php if ($t['type_id'] == 1): ?>
-                          <span class="fw-bold text-success">+<?= money($t['amount']) ?></span>
-                        <?php else: ?>
-                          <span class="fw-bold text-danger">-<?= money($t['amount']) ?></span>
-                        <?php endif; ?>
-                      </li>
-                    <?php endforeach; ?>
-                  </ul>
-                <?php endif; ?>
-
-                <a href="<?= BASE_URL ?>/mockups/transactions.php<?= $all_time ? '' : '?month=' . e($month) ?>" class="btn btn-outline-primary btn-sm">
-                  View all transactions
-                </a>
+                <p id="upcoming-sessions-empty"
+                   class="text-muted <?= empty($upcoming_sessions) ? '' : 'd-none' ?>">
+                  No sessions scheduled for this period.
+                </p>
+                <ul id="upcoming-sessions-list"
+                    class="list-group list-group-flush mb-3 <?= empty($upcoming_sessions) ? 'd-none' : '' ?>">
+                  <?php foreach ($upcoming_sessions as $session): ?>
+                    <li class="list-group-item d-flex justify-content-between align-items-start px-0">
+                      <div>
+                        <div><?= e($session['title']) ?></div>
+                        <small class="text-muted">
+                          <?= e(date('M j', strtotime($session['date']))) ?>
+                          &middot; <?= e(date('g:i A', strtotime($session['start_time']))) ?>
+                          &middot; <?= e($session['participant']) ?>
+                        </small>
+                      </div>
+                      <form action="<?= SRC_PATH ?>/cancel_session_submit.php" method="POST"
+                            onsubmit="return confirm('Cancel this upcoming session?');">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="appointment_id"
+                               value="<?= (int) $session['appointment_id'] ?>">
+                        <button type="submit" class="btn btn-sm btn-outline-danger ms-2">Cancel</button>
+                      </form>
+                    </li>
+                  <?php endforeach; ?>
+                </ul>
               </div>
             </div>
+          </div>
+
+
+          <!-- Calendar -->
+          <div class="col-lg-7">
+            <div class="card h-100 dashboard-calendar-card">
+              <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-bar-chart me-2"></i>Schedule a New Session</h5>
+                <p class="card-text text-muted">
+                  Click a date to schedule a session. Choose a tutor, course, start time, and length.
+                </p>
+                <div id="booking-feedback" class="alert mb-2 d-none" role="status"></div>
+                <div id="calendar"></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="modal fade" id="booking-modal" tabindex="-1"
+             aria-labelledby="booking-modal-title" aria-hidden="true">
+          <div class="modal-dialog">
+            <form class="modal-content" id="booking-form"
+                  action="<?= SRC_PATH ?>/book_session_submit.php" method="POST">
+              <div class="modal-header">
+                <h2 class="modal-title fs-5" id="booking-modal-title">Schedule a Session</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <?= csrf_field() ?>
+                <div class="mb-3">
+                  <label for="booking-date" class="form-label">Date</label>
+                  <input class="form-control" type="date" name="appointment_date"
+                         id="booking-date" required>
+                </div>
+                <div class="mb-3">
+                  <label for="booking-tutor" class="form-label">Tutor</label>
+                  <select class="form-select" name="tutor_id" id="booking-tutor" required disabled>
+                    <option value="">Choose a tutor</option>
+                  </select>
+                </div>
+                <div id="booking-open-times" class="alert alert-light mb-3" role="status" aria-live="polite">
+                  Select a date and tutor to see open times.
+                </div>
+                <div class="mb-3">
+                  <label for="booking-course" class="form-label">Course</label>
+                  <select class="form-select" name="course_id" id="booking-course" required disabled>
+                    <option value="">Choose a course</option>
+                  </select>
+                </div>
+                <div class="mb-3">
+                  <label for="booking-start" class="form-label">Start time</label>
+                  <input class="form-control" type="time" name="start_time"
+                         id="booking-start" required>
+                </div>
+                <div class="mb-3">
+                  <label for="booking-duration" class="form-label">Session length</label>
+                  <select class="form-select" name="duration_minutes" id="booking-duration" required>
+                    <option value="">Choose a length</option>
+                    <option value="30">30 minutes</option>
+                    <option value="60">60 minutes</option>
+                    <option value="90">90 minutes</option>
+                  </select>
+                </div>
+                <div id="booking-availability-status" class="alert alert-info" role="status">
+                  Choose a tutor, course, start time, and session length.
+                </div>
+                <div id="booking-error" class="alert alert-danger d-none" role="alert"></div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="booking-save" disabled>
+                  Schedule session
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       </main>

@@ -1,12 +1,4 @@
 <?php
-/**
- * Create the database and tables for the login system
- *
- * @author    Joshua Connor <connorj4@southernct.edu>
- * @copyright 2026 
- * @date      2026-02-24
- * @version   1.0
- */
 
 error_reporting(-1);
 ini_set('display_errors', 'On');
@@ -83,12 +75,6 @@ $create_contacts = $db_connection->prepare(
         last_name varchar(255) NOT NULL,
         first_name varchar(255) NOT NULL,
         email varchar(255) NOT NULL,
-        phone varchar(255) NOT NULL,
-        street_1 varchar(255),
-        street_2 varchar(255),
-        city varchar(255),
-        state_code varchar(255),
-        post_code int(5),
         updated timestamp,
         PRIMARY KEY(contact_id)) ENGINE=InnoDB;");
 $create_contacts->execute();
@@ -103,8 +89,8 @@ $create_users = $db_connection->prepare(
         user_id int NOT NULL AUTO_INCREMENT,
         role_id int NOT NULL,
         contact_id int NOT NULL,
-	    creation_date timestamp,
-	    PRIMARY KEY(user_id),
+	      creation_date timestamp,
+	      PRIMARY KEY(user_id),
         FOREIGN KEY(role_id) REFERENCES Roles(role_id),
         FOREIGN KEY(contact_id) REFERENCES Contacts(contact_id)) ENGINE=InnoDB;");
 $create_users->execute();
@@ -114,9 +100,9 @@ $create_users->close();
 $create_credentials = $db_connection->prepare(
 	"CREATE OR REPLACE TABLE Credentials(
         username varchar(255) NOT NULL,
-	    user_id int NOT NULL,
+	      user_id int NOT NULL,
         password_salted varchar(255) NOT NULL,
-	    PRIMARY KEY(username),
+	      PRIMARY KEY(username),
         FOREIGN KEY(user_id) REFERENCES Users(user_id)) ENGINE=InnoDB;");
 $create_credentials->execute();
 $create_credentials->close();
@@ -140,11 +126,11 @@ $role_title = "administrator";
 $insert_role->execute();
 
 $role_id = 2;
-$role_title = "user";
+$role_title = "student";
 $insert_role->execute();
 
 $role_id = 3;
-$role_title = "guest";
+$role_title = "tutor";
 $insert_role->execute();
 
 $insert_role->close();
@@ -152,18 +138,12 @@ $insert_role->close();
 /* Contacts */
 $insert_contacts = $db_connection->prepare(
 	"INSERT INTO Contacts
-		(contact_id, last_name, first_name, email, phone, street_1, street_2, city, state_code, post_code, updated) VALUES(?,?,?,?,?,?,?,?,?,?,?);");
-$insert_contacts->bind_param("issssssssis", $contact_id, $last_name, $first_name, $email, $phone, $street_1, $street_2, $city, $state_code, $post_code, $updated);
+		(contact_id, last_name, first_name, email, updated) VALUES(?,?,?,?,?);");
+$insert_contacts->bind_param("issss", $contact_id, $last_name, $first_name, $email, $updated);
 $contact_id = 1;
 $last_name = "Doe";
 $first_name = "John";
 $email = "johndoe@example.com";
-$phone = "123-456-7890";
-$street_1 = "123 Main St";
-$street_2 = "";
-$city = "Anytown";
-$state_code = "CA";
-$post_code = 12345;
 $updated = date("Y-m-d H:i:s");
 $insert_contacts->execute();
 
@@ -171,12 +151,6 @@ $contact_id = 2;
 $last_name = "Smith";
 $first_name = "Jane";
 $email = "janesmith@example.com";
-$phone = "987-654-3210";
-$street_1 = "456 Elm St";
-$street_2 = "Apt 2";
-$city = "Othertown";
-$state_code = "NY";
-$post_code = 54321;
 $updated = date("Y-m-d H:i:s");
 $insert_contacts->execute();
 
@@ -184,14 +158,16 @@ $contact_id = 3;
 $last_name = "Brown";
 $first_name = "Charlie";
 $email = "charliebrown@example.com";
-$phone = "555-555-5555";
-$street_1 = "789 Oak St";
-$street_2 = "";
-$city = "Sometown";
-$state_code = "TX";
-$post_code = 67890;
 $updated = date("Y-m-d H:i:s");
 $insert_contacts->execute();
+
+$contact_id = 4;
+$last_name = "Test";
+$first_name = "Johnny";
+$email = "johnnytest@example.com";
+$updated = date("Y-m-d H:i:s");
+$insert_contacts->execute();
+
 
 $insert_contacts->close();
 
@@ -215,6 +191,12 @@ $insert_users->execute();
 $user_id = 3;
 $role_id = 3;
 $contact_id = 3;
+$creation_date = date("Y-m-d H:i:s");
+$insert_users->execute();
+
+$user_id = 4;
+$role_id = 3;
+$contact_id = 4;
 $creation_date = date("Y-m-d H:i:s");
 $insert_users->execute();
 
@@ -245,6 +227,11 @@ $password_salted = crypt("SCSU2026", $salt);
 //$password_salted = password_hash("charlie123", PASSWORD_DEFAULT);
 $insert_credentials->execute();
 
+$user_id = 4;
+$username = "johnnytest";
+$password_salted = crypt("SCSU2027", $salt);
+//$password_salted = password_hash("jtest123", PASSWORD_DEFAULT);
+$insert_credentials->execute();
 $insert_credentials->close();
 
 
@@ -254,7 +241,7 @@ $insert_credentials->close();
 echo nl2br("The database tables were successfully populated.\r\n");
 /* Return to homepage after 5 seconds */
 if (PHP_SAPI !== 'cli' && !headers_sent()) {
-  header( "refresh:10;url=/SimpleFinance" );
+  header( "refresh:10;url=/MyTutorScheduling" );
 }
 
 /* ALWAYS CLOSE THE DB CONNECTION */

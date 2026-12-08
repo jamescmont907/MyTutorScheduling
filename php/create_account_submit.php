@@ -11,24 +11,19 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit();
 }
 $account = [];
-foreach (['first_name', 'last_name', 'email', 'phone', 'username', 'password',
-    'street', 'street_additional', 'city', 'state', 'zip'] as $field) {
+foreach (['first_name', 'last_name', 'email', 'username', 'password'] as $field) {
     $value = $_POST[$field] ?? '';
     if (!is_string($value) || strlen($value) > 255) {
         registrationError('Please enter valid account details, at most 255 characters per field.');
     }
     $account[$field] = $field === 'password' ? $value : trim($value);
 }
-foreach (['first_name', 'last_name', 'email', 'phone', 'username', 'password'] as $required) {
+foreach (['first_name', 'last_name', 'email', 'username', 'password'] as $required) {
     if ($account[$required] === '') registrationError('Please complete all required fields.');
 }
 if (!filter_var($account['email'], FILTER_VALIDATE_EMAIL)) {
     registrationError('Please enter a valid email address.');
 }
-if ($account['zip'] !== '' && !preg_match('/^\d{5}$/D', $account['zip'])) {
-    registrationError('Please enter a five-digit ZIP code.');
-}
-$account['zip'] = $account['zip'] === '' ? null : $account['zip'];
 try {
     require_once __DIR__ . '/config.php';
     require_once __DIR__ . '/account_service.php';

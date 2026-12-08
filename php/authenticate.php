@@ -29,7 +29,7 @@ try {
         $_SESSION['user_id'] = (int) $user['user_id'];
         $_SESSION['login_user'] = $user['username'];
         $_SESSION['user_role'] = (int) $user['role_id'];
-        $destinations = [1 => 'admin', 2 => 'user', 3 => 'guest'];
+        $destinations = [1 => 'admin', 2 => 'student', 3 => 'tutor'];
         header('Location: ' . BASE_URL . '/dashboards/' . $destinations[$_SESSION['user_role']] . '/');
         exit();
     }

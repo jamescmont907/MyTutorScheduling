@@ -2,16 +2,16 @@
 /**
  * Settings Page
  *
- * @author    James Montgomery (design, from mockups/settings.php)
+ * @author    James Montgomery
  * @copyright 2026
  * @version   2.0
  */
 
-  /* Login, role check, database and finance helpers */
-  include_once (realpath(dirname(__FILE__, 3).'/php/user_page.php'));
+  /* Login, role check, database */
+  include_once (realpath(dirname(__FILE__, 3).'/php/student_page.php'));
 
   /* Page Name */
-  $page_name = "user";
+  $page_name = "student";
   $active_page = 'settings';
 
   $profile = get_profile($db_connection, $user_id);
@@ -54,10 +54,6 @@
                   <div class="mb-3">
                     <label for="email" class="form-label">Email Address</label>
                     <input type="email" class="form-control" id="email" name="email" maxlength="255" required value="<?php echo h($profile['email']); ?>">
-                  </div>
-                  <div class="mb-3">
-                    <label for="phone" class="form-label">Phone</label>
-                    <input type="tel" class="form-control" id="phone" name="phone" maxlength="255" required value="<?php echo h($profile['phone']); ?>">
                   </div>
                   <button type="submit" class="btn btn-primary" style="background-color: #050359; border-color: #050359;">Save Changes</button>
                 </form>

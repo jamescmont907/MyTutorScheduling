@@ -2,9 +2,8 @@
 /**
  * Forgot Password  Page
  *
- * @author    Joshua Connor <connorj4@southernct.edu>
+ * @author    James Montgomery
  * @copyright 2026 
- * @date      2026-02-24
  * @version   1.0
  */
 

@@ -2,10 +2,10 @@
 /**
  * Header Include File
  *
- * @author    Joshua Connor <connorj4@southernct.edu>
+ * @author    James Montgomery
  * @copyright 2026 
- * @date      2026-02-24
- * @version   1.0
+ * 
+ * @version   2.0
  */
 // 
 if (!isset($_SESSION)) {
@@ -23,7 +23,7 @@ if (!isset($_SESSION)) {
 <nav class="navbar navbar-expand-lg" data-bs-theme="dark">
   <div class="container-fluid">
     <a class="navbar-brand" href="<?php echo BASE_URL; ?>/">   
-    <img src="<?php echo ASSET_URL; ?>/img/SimpleFinanceLogo.png" alt="Simple Finance" height="30" class="me-2">Simple Finance</a>
+    <img src="<?php echo ASSET_URL; ?>/img/MyTutorlogo.svg" alt="" height="50" class="me-2">MyTutor Scheduling</a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarText" aria-controls="navbarText" aria-expanded="false" aria-label="Toggle navigation">
       <span class="navbar-toggler-icon"></span>
     </button>
@@ -46,13 +46,13 @@ if (!isset($_SESSION)) {
         <?php
           /* User Information */
           if (isset($_SESSION['user_name']) && $_SESSION['user_role'] == 2) { // Only display when user is logged in
-            echo '<li class="nav-item"><a class="nav-link" href="' . BASE_URL . '/dashboards/user/">User Dashboard</a></li>';
+            echo '<li class="nav-item"><a class="nav-link" href="' . BASE_URL . '/dashboards/user/">Student Dashboard</a></li>';
           }
         ?>
         <?php
           /* User Information */
           if (isset($_SESSION['user_name']) && $_SESSION['user_role'] == 3) { // Only display when user is logged in
-            echo '<li class="nav-item"><a class="nav-link" href="' . BASE_URL . '/dashboards/guest/">Guest Dashboard</a></li>';
+            echo '<li class="nav-item"><a class="nav-link" href="' . BASE_URL . '/dashboards/tutor/">Tutor Dashboard</a></li>';
           }
         ?>
       </ul>
